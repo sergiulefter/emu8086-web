@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.1.0 — 2026-12-07
+
+- **Video mode 13h**: `INT 10h` with `AX=0013h` switches the emulator screen to a 320×200 picture in 256 colours.
+  Draw with `INT 10h/0Ch`, read a pixel with `0Dh`, or write bytes to `A000:0000`. Step back, reset and
+  **clear screen** work on the picture. Two new examples show both ways of drawing.
+- Mode 13h follows a real VGA and uses its default palette, which is fixed. Text is not drawn in graphics mode:
+  the character services stop with a message. Other graphics modes still stop. The design is recorded in
+  [ADR-007](docs/adr/ADR-007-vga-mode-13h.md).
+- The support matrix now says that `IN` from a port without a device reads 0, as the emulator has always done.
+
 ## 2.0.0 — 2026-11-23
 
 - Adopt the emu8086-web Source-Available License v1.0 for original project material after v1.3.5.

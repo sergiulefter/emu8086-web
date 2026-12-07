@@ -9,6 +9,7 @@ import type { AssembleResult } from '../assembler/types';
 import { EmulatorSession, type SessionEvent } from '../debug/session';
 import { hex4 } from '../debug/machine';
 import { physical } from '../cpu/memory';
+import { displayedRange } from '../devices/vga/mode13';
 
 export type WinId =
   | 'editor' | 'emulator' | 'screen' | 'source' | 'viewer' | 'flags' | 'stack' | 'vars' | 'debug'
@@ -465,7 +466,8 @@ export class AppStore {
       this.viewEpoch++;
     }
     // Bring the virtual screen forward when the program writes to video memory (EMU8086 ACTIVATE_SCREEN).
-    if (m.mem.isDirty(0xb8000, 0xbffff)) {
+    // In video mode 13h that is the picture at A000h, otherwise the text pages at B800h.
+    if (m.mem.isDirty(...displayedRange(m.mem))) {
       m.mem.clearDirty();
       if (this.session.machine.cpu.instructionCount > 0) {
         if (!this.screenHadOutput && this.settings.activateScreen && !this.wins.screen.open) {

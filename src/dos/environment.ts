@@ -13,13 +13,14 @@
  *    and a HLT at 0100:FF00 so a final RET halts.
  *
  * All service state that must survive Step Back lives in emulated RAM
- * (cursor, keyboard buffer) or in `ServiceState`, which the debugger
- * snapshots per instruction.
+ * (video mode, cursor, pixels, keyboard buffer) or in `ServiceState`, which
+ * the debugger snapshots per instruction.
  */
 import { AX, BP, BX, CF, CPU, CS, CX, DI, DS, DX, ES, IF, SI, SP, SS, ZF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
 import type { MemoryPreset } from '../assembler/types';
 import { BDA, TextScreen } from '../devices/vga/textmode';
+import { MODE_13H, getPixel, isMode13, putPixel, setMode13 } from '../devices/vga/mode13';
 
 export const COM_LOAD_SEGMENT = 0x0700;
 export const BIN_LOAD_SEGMENT = 0x0100;
@@ -269,6 +270,17 @@ export class DosEnvironment {
     this.stop('unsupported', `${what} is not supported by emu8086-web. Execution stopped (no fake result was produced).`);
   }
 
+  /**
+   * Guards the services that draw or read characters. In video mode 13h they would have to paint
+   * glyphs as pixels, which is not implemented, so they stop instead of writing to text memory
+   * that is not on screen. Returns false after stopping.
+   */
+  private textMode(service: string): boolean {
+    if (!isMode13(this.mem)) return true;
+    this.unsupported(`${service} in video mode 13h (text in graphics mode)`);
+    return false;
+  }
+
   private service(c: CPU, vector: number, stubIp: number): void {
     this.pending = null;
     const ah = c.regs[AX] >> 8;
@@ -352,8 +364,12 @@ export class DosEnvironment {
     const dl = r[DX] & 0xff;
     switch (ah) {
       case 0x00:
+        if ((al & 0x7f) === MODE_13H) {
+          setMode13(this.mem);
+          return;
+        }
         if ((al & 0x7f) > 3 && (al & 0x7f) !== 7) {
-          this.unsupported(`video mode ${hex2(al)}h (graphics modes)`);
+          this.stop('unsupported', `video mode ${hex2(al)}h is not supported by emu8086-web (it has text modes 00h-03h and 07h, and graphics mode 13h). Execution stopped (no fake result was produced).`);
           return;
         }
         s.setMode((al & 0x7f) === 7 ? 3 : al & 0x7f);
@@ -372,9 +388,11 @@ export class DosEnvironment {
       case 0x05: this.mem.write8(BDA + 0x62, al & 7); return;
       case 0x06:
       case 0x07:
+        if (!this.textMode(`INT 10h function ${hex2(ah)}h (scroll)`)) return;
         s.scroll(ah === 0x06, al, bh, r[CX] >> 8, r[CX] & 0xff, dh, dl);
         return;
       case 0x08: {
+        if (!this.textMode('INT 10h function 08h (read character)')) return;
         const cur = s.getCursor(bh & 7);
         const cell = s.getCell(cur.row, cur.col, bh & 7);
         r[AX] = (cell.attr << 8) | cell.char;
@@ -382,6 +400,7 @@ export class DosEnvironment {
       }
       case 0x09:
       case 0x0a: {
+        if (!this.textMode(`INT 10h function ${hex2(ah)}h (write character)`)) return;
         const cur = s.getCursor(bh & 7);
         let row = cur.row;
         let col = cur.col;
@@ -392,7 +411,20 @@ export class DosEnvironment {
         }
         return;
       }
-      case 0x0e: s.teletype(al); return;
+      case 0x0c:
+      case 0x0d:
+        // Put / get pixel: AL = colour, CX = column, DX = row. BH (page) is ignored: mode 13h has one page.
+        if (!isMode13(this.mem)) {
+          this.unsupported(`INT 10h function ${hex2(ah)}h (${ah === 0x0c ? 'put' : 'get'} pixel) outside video mode 13h`);
+          return;
+        }
+        if (ah === 0x0c) putPixel(this.mem, r[CX], r[DX], al);
+        else c.set8(0, getPixel(this.mem, r[CX], r[DX]));
+        return;
+      case 0x0e:
+        if (!this.textMode('INT 10h function 0Eh (teletype output)')) return;
+        s.teletype(al);
+        return;
       case 0x0f:
         r[AX] = (s.columns << 8) | this.mem.read8(BDA + 0x49);
         c.set8(7, s.activePage);
@@ -402,6 +434,7 @@ export class DosEnvironment {
         this.unsupported(`INT 10h function 10h/${hex2(al)}h`);
         return;
       case 0x13: {
+        if (!this.textMode('INT 10h function 13h (write string)')) return;
         const updateCursor = (al & 1) !== 0;
         const withAttr = (al & 2) !== 0;
         const page = bh & 7;
@@ -436,6 +469,7 @@ export class DosEnvironment {
       case 0x01:
       case 0x07:
       case 0x08: {
+        if (ah === 0x01 && !this.textMode('INT 21h function 01h (input with echo)')) return;
         const key = this.popKey();
         if (key === null) { this.wait(c, stubIp); return; }
         const ch = key & 0xff;
@@ -444,6 +478,7 @@ export class DosEnvironment {
         return;
       }
       case 0x02: {
+        if (!this.textMode('INT 21h function 02h (write character)')) return;
         const ch = r[DX] & 0xff;
         s.teletype(ch);
         c.set8(0, ch);
@@ -461,12 +496,14 @@ export class DosEnvironment {
             this.setReturnFlag(ZF, false);
           }
         } else {
+          if (!this.textMode('INT 21h function 06h (write character)')) return;
           s.teletype(dl);
           c.set8(0, dl);
         }
         return;
       }
       case 0x09: {
+        if (!this.textMode('INT 21h function 09h (write string)')) return;
         let off = r[DX];
         for (let n = 0; ; n++) {
           if (n > 2000) {
@@ -481,7 +518,10 @@ export class DosEnvironment {
         c.set8(0, 0x24);
         return;
       }
-      case 0x0a: this.bufferedInput(c, stubIp); return;
+      case 0x0a:
+        if (!this.textMode('INT 21h function 0Ah (buffered input)')) return;
+        this.bufferedInput(c, stubIp);
+        return;
       case 0x0b: c.set8(0, this.peekKey() === null ? 0x00 : 0xff); return;
       case 0x0c: {
         // Flush once on entry; when re-executed after waiting for a key, keep the buffer.

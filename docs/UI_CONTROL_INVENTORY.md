@@ -143,7 +143,7 @@ a `.asm` file on the editor opens it. Implemented.
 ## Other windows
 | Window | Behaviour | Evidence | Status |
 |---|---|---|---|
-| emulator screen (80x25 chars) | Canvas rendered from RAM at B8000h; CP437; 16 colours; BIOS cursor; typing sends keys to the BIOS keyboard buffer. **clear screen**, **change font** (VGA 9×16 / 8×16 / EGA 8×14), buffer indicator `n/15` (click to flush) | REF-02, REF-04, D-MEM, VER | implemented (E2E) |
+| emulator screen (80x25 chars) | Canvas rendered from RAM at B8000h; CP437; 16 colours; BIOS cursor; typing sends keys to the BIOS keyboard buffer. **clear screen**, **change font** (VGA 9×16 / 8×16 / EGA 8×14), buffer indicator `n/15` (click to flush). In video mode 13h the title is `emulator screen (320x200 pixels)` and the canvas shows the picture at A0000h | REF-02, REF-04, D-MEM, VER | implemented (E2E) |
 | original source code | Read-only, syntax-coloured, with line numbers. The next line to execute is shown in yellow; the last program line stays highlighted while in the PSP or ROM. The line that emitted bytes just selected in the emulator is shown inverted until the next step. Click a line number to toggle a break point | REF-01, REF-04, D-COMP | implemented (E2E T003) |
 | extended value viewer | watch (registers or MEM seg:off), word/byte; H/L hex, bin, oct; decimal 8-bit unsigned/signed/ascii; decimal 16-bit; every field is editable | REF-01, D-EMU | implemented (E2E T009) |
 | message | *PROGRAM HAS RETURNED CONTROL / TO THE OPERATING SYSTEM*, *the emulator is halted.*, *break point encountered at:*, unsupported-service and limit messages; OK | REF-04, BIN | implemented (E2E) |

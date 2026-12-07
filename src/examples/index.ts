@@ -333,6 +333,105 @@ next_color:
     ret
 `,
   },
+  {
+    name: 'graphics: pixels (mode 13h)',
+    fileName: 'pixels.asm',
+    input: ' ',
+    source: `; graphics: draws a box and its diagonal, one pixel at a time, with BIOS function 0Ch.
+; video mode 13h is 320 pixels wide and 200 high, with 256 colours.
+org 100h
+
+    mov ah, 00h         ; set video mode
+    mov al, 13h         ; 320x200, 256 colours
+    int 10h
+
+    mov ah, 0Ch         ; put pixel: AL = colour, CX = column, DX = row
+    mov al, 14          ; yellow
+    mov cx, 110
+top_and_bottom:
+    mov dx, 50          ; top edge
+    int 10h
+    mov dx, 150         ; bottom edge
+    int 10h
+    inc cx
+    cmp cx, 210
+    jbe top_and_bottom
+
+    mov al, 10          ; light green
+    mov dx, 50
+left_and_right:
+    mov cx, 110         ; left edge
+    int 10h
+    mov cx, 210         ; right edge
+    int 10h
+    inc dx
+    cmp dx, 150
+    jbe left_and_right
+
+    mov al, 12          ; light red
+    mov cx, 110
+    mov dx, 50
+diagonal:
+    int 10h
+    inc cx              ; one pixel right
+    inc dx              ; one pixel down
+    cmp cx, 210
+    jbe diagonal
+
+    mov ah, 00h         ; wait for a key
+    int 16h
+
+    mov ah, 00h         ; back to the 80x25 text mode
+    mov al, 03h
+    int 10h
+    ret
+`,
+  },
+  {
+    name: 'graphics: 256 colours (A000h)',
+    fileName: 'colours256.asm',
+    input: ' ',
+    source: `; graphics: shows all 256 colours by writing to video memory.
+; in video mode 13h every pixel is one byte at A000h; the pixel in column x
+; of row y is at offset y * 320 + x, and the byte is its colour number.
+org 100h
+
+    mov ax, 0013h       ; AH = 00h set video mode, AL = 13h
+    int 10h
+
+    mov ax, 0A000h
+    mov es, ax
+    mov di, 0           ; ES:DI -> the top-left pixel
+    cld
+
+    mov bl, 0           ; colour of the first square in this row of squares
+    mov dh, 16          ; 16 rows of squares
+next_squares:
+    mov dl, 12          ; each square is 12 pixels high
+next_line:
+    mov al, bl
+    mov bh, 16          ; 16 squares across
+next_square:
+    mov ah, al          ; AX = two pixels of the same colour
+    mov cx, 10          ; 10 words = 20 pixels wide
+    rep stosw
+    inc al              ; next colour
+    dec bh
+    jnz next_square
+    dec dl
+    jnz next_line
+    add bl, 16
+    dec dh
+    jnz next_squares
+
+    mov ah, 00h         ; wait for a key
+    int 16h
+
+    mov ax, 0003h       ; back to the 80x25 text mode
+    int 10h
+    ret
+`,
+  },
 ];
 
 export const TEMPLATES = {

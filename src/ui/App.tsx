@@ -3,6 +3,7 @@ import { store, useStore, TASK_WINDOWS, WINDOW_TITLES, type WinId } from './stor
 import * as A from './actions';
 import { MenuPopup } from './Menu';
 import { Icons } from './icons';
+import { isMode13 } from '../devices/vga/mode13';
 import { EditorWindow } from './windows/EditorWindow';
 import { EmulatorWindow } from './windows/EmulatorWindow';
 import { ScreenWindow } from './windows/ScreenWindow';
@@ -117,7 +118,9 @@ export function App() {
         {tasks.map((id) => {
           const w = s.wins[id];
           const icon = TASK_ICONS[id]?.() ?? <Icons.appTool />;
-          const title = id === 'emulator' && m.program ? `emulator: ${m.program.executableName}` : id === 'editor' ? `emu8086-web - ${s.fileName}` : WINDOW_TITLES[id];
+          const title = id === 'emulator' && m.program ? `emulator: ${m.program.executableName}`
+            : id === 'editor' ? `emu8086-web - ${s.fileName}`
+              : id === 'screen' && isMode13(m.mem) ? 'emulator screen (320x200 pixels)' : WINDOW_TITLES[id];
           return (
             <button
               key={id}

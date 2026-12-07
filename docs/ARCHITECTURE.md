@@ -16,7 +16,8 @@ rendering run in the browser tab; there is no backend.
   │        (run scheduler,        │                  │
   │         step over,            │                  └─ FF FF CD nn trap in ROM ─► DosEnvironment.service
   │         run until)            └─ history (registers + memory journal + service state) ─► stepBack()
-  └── screen canvas reads RAM at B8000h directly (TextScreen / CP437 / CGA palette)
+  └── screen canvas reads RAM directly: B8000h in text modes (TextScreen / CP437 / CGA palette),
+      A0000h in video mode 13h (320x200 bytes / default VGA palette)
 ```
 
 ## Modules
@@ -26,7 +27,7 @@ rendering run in the browser tab; there is no backend.
 | `src/assembler` | Lexer (native EMU8086 numeric notation), expression and operand parser, multi-pass encoder with jump relaxation | `assemble(source) → {ok, bytes, origin, entry, outputType, sourceMap[], symbols[], diagnostics[], notes[], binf}` |
 | `src/cpu` | 8086 interpreter (`step()` = exactly one instruction including prefixes and REP iterations), memory, disassembler | `cpu.step()`, `CpuFault`, `memory.journal` |
 | `src/dos` | Emulated PC/DOS environment: IVT pointing to ROM stubs at F400:xxxx, BIOS data area, PSP, loaders and INT 10h/16h/21h… services | `loadCom`, `loadBin`, `service(vector)` → `pending {stop | waiting | sleepMs}` |
-| `src/devices/vga` | Colour text mode over RAM (`B8000h`, 2 bytes/cell), CP437, palette, BIOS teletype/scroll primitives | `TextScreen.getCell(row, col)` reads RAM; never a separate buffer |
+| `src/devices/vga` | Colour text mode over RAM (`B8000h`, 2 bytes/cell), CP437, palette, BIOS teletype/scroll primitives; graphics mode 13h over RAM (`A0000h`, 1 byte/pixel) with the default VGA palette | `TextScreen.getCell(row, col)` and `renderMode13(bytes, rgba)` read RAM; never a separate buffer |
 | `src/debug` | `Machine` (atomic step with history, stop reasons, source mapping), `EmulatorSession` (time-sliced Run, step over, run until, limits), calculator, debug.exe commands | `machine.step() → {executed, stop, waiting}`, `machine.stepBack()`, `session.toggleRun()` |
 | `src/ui` | Window manager (z-order, drag, resize, min/max/close, persisted layout), menus, toolbars, CodeMirror editor, emulator windows | `store` (useSyncExternalStore) |
 

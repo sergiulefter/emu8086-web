@@ -21,7 +21,7 @@ explicit message. Nothing is faked.
   an addition. It replaces EMU8086's separate "waiting for input" panel.
 - **Keyboard buffer indicator** shows `n/15`, the real BIOS ring-buffer capacity. EMU8086 shows `n/16`.
 - **Examples**: the example set is original (hello, add/subtract, sum, compare, bases, palindrome, simple i/o, video
-  memory). EMU8086's own examples are proprietary and are not bundled. The traffic lights, LED and stepper motor
+  memory, graphics). EMU8086's own examples are proprietary and are not bundled. The traffic lights, LED and stepper motor
   examples are omitted because they need virtual devices.
 - **Icons and artwork** are original drawings in the same spirit. EMU8086 icons are not copied.
 - **Options dialog** offers step delay, instruction limit per run, auto-show screen, screen font and window layout.
@@ -45,7 +45,8 @@ explicit message. Nothing is faked.
   FPU instructions.
 - INCLUDE can open only the bundled `emu8086.inc`: a browser has no folders, so your own include files are reported
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
-- Graphics video modes (INT 10h AH=00h with AL=13h), pixel services, mouse (INT 33h), disk and file services
+- Graphics video modes other than 13h, text drawn in graphics mode (the character services of INT 10h and
+  INT 21h stop while the mode is 13h), the VGA palette ports, mouse (INT 33h), disk and file services
   (INT 13h, INT 21h 39h–57h), printer (INT 17h, INT 21h/05h).
 - Virtual devices, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
@@ -68,6 +69,11 @@ explicit message. Nothing is faked.
 - At startup and after INT 10h AH=00h (set video mode), video memory holds NUL characters with attribute `07h`, as in
   EMU8086 4.08: untouched cells read `00 07`.
 - Attribute bit 7 means a bright background. Blinking is not emulated, as in EMU8086.
+- Video mode 13h follows a real VGA: values 0–255 use the default VGA palette, `INT 10h/0Ch` has no range check
+  (column 320 continues on the next row), every mode set clears the picture, and the picture is scaled with
+  square pixels in a window titled `emulator screen (320x200 pixels)`. See [ADR-007](adr/ADR-007-vga-mode-13h.md).
+- In video mode 13h the **change font** button is greyed out, no cursor is drawn, and **clear screen** sets every
+  pixel to colour 0.
 - Step Back does not undo external events: keys typed, *clear screen*, or edits made in the register, memory,
   flags and variables windows. History holds 50 000 steps.
 - Each Run is limited to 5 000 000 instructions by default (configurable in options, or unlimited). EMU8086 has no

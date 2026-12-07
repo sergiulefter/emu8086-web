@@ -201,3 +201,33 @@ The full browser run initially exposed an older test comparing a CRLF fixture wi
 text. The browser fixture reader now normalizes only line endings before pasting/comparing source.
 All 42 browser cases passed on the full rerun; assembly notation, instructions, strings and comments
 remain unchanged. The optional CPU hardware-conformance suite was not rerun for this release.
+
+## Release verification: v2.1.0, video mode 13h (2026-12-07)
+
+Environment: Linux, Node 22.23.1, Vitest 5.0.5, Playwright 1.64.1, Chromium build 1248 and Firefox build 1555.
+Package and lockfile versions are 2.1.0.
+
+| Check | Command | Result |
+|---|---|---|
+| Full unit/integration suite | `npm test` | **521 / 521 passed**; optional hardware-conformance suite skipped |
+| New graphics coverage | included above (`tests/integration/graphics.test.ts`) | **19 cases passed** |
+| Full Chromium/Firefox suite | `npm run test:e2e` | **84 / 84 passed**, including 3 graphics scenarios × 2 browsers |
+| Type check and production bundle | `npm run build` | passed |
+| Built asset/metadata checks | `npm run check:seo` | passed |
+| Whitespace | `git diff --check` | passed |
+| Visual check | both graphics examples run in the emulator | **accepted by the maintainer** |
+
+The integration tests check the mode byte and BIOS data area after `INT 10h AX=0013h`; that the picture is
+cleared and text memory is kept; `INT 10h/0Ch` and `0Dh` at `row × 320 + column`; direct writes to `A000h`;
+the default VGA palette, whose first 16 entries equal the text colours; exact step back of a pixel and of the
+mode set; the return to text mode and reset; and the explicit stops for text services in mode 13h, pixel
+services in a text mode and other graphics modes. Both bundled graphics examples are run to their key wait and
+their pixels are compared. The browser tests read the drawn canvas pixels, the window title, the disabled
+**change font** button, **clear screen** and the return to the 80×25 text screen.
+
+The maintainer ran the feature, checked the picture, the colours and the screen window by eye, and accepted it
+as complete. Design and behaviour are recorded in [ADR-007](adr/ADR-007-vga-mode-13h.md).
+
+Limits: text is not drawn in graphics mode and the palette ports are not emulated; both are listed in
+[known differences](KNOWN_UI_DIFFERENCES.md). The optional CPU hardware-conformance suite was not rerun,
+because no CPU code changed.

@@ -24,5 +24,5 @@ Follow the EMU8086 4.08 memory map (docs/research §7):
 
 ## Consequences
 Termination looks exactly like the classroom photo: `F400:0154`, `SP=FFFA`, and the same memory-list rows.
-File, printer, mouse, disk and graphics services are not implemented. They stop with an explicit message instead
-of pretending to succeed.
+File, printer, mouse and disk services are not implemented. They stop with an explicit message instead
+of pretending to succeed. Graphics are limited to video mode 13h ([ADR-007](ADR-007-vga-mode-13h.md)).

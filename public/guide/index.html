@@ -108,14 +108,14 @@
 
 message <span class="t-dir">db</span> <span class="t-str">'Hello from emu8086-web!'</span>, <span class="t-str">'$'</span></code></pre>
         <p><code>lea dx, message</code> puts the address of the string in DX. Press <strong>emulate</strong>, then <strong>run</strong>. The emulator screen opens when the program writes text. The final <code>$</code> marks the end of the string and is not printed. For programs that request keyboard input, click the emulator screen before typing.</p>
-        <p>The screen is an 80×25 text-mode display. You can also write character and colour bytes directly to video memory at <code>B800:0000</code>; it is not a graphics-mode canvas.</p>
+        <p>The screen is an 80×25 text-mode display. You can also write character and colour bytes directly to video memory at <code>B800:0000</code>. After <code>mov ax, 13h</code> and <code>int 10h</code> it becomes a 320×200 picture in 256 colours, one byte per pixel at <code>A000:0000</code>; the two graphics programs under <strong>examples</strong> show how to draw on it.</p>
       </section>
 
       <section id="compatibility">
         <h2>Compatibility and current limits</h2>
         <p>emu8086-web follows the EMU8086 4.08 workflow and supports EMU8086/MASM-style syntax for coursework programs. It is an independent implementation, not the original Windows application or a complete PC emulator.</p>
         <p>Supported features include COM programs, BIN and boot images, common DOS and BIOS services, macros, <code>LOCAL</code>, and the bundled <code>INCLUDE 'emu8086.inc'</code>. Include files from your computer are not loaded through that directive.</p>
-        <p>EXE-style programs using constructs such as <code>.model</code>, <code>.data</code> and <code>.code</code>, graphics video modes, file and disk services, mouse services, and EMU8086 virtual devices are not supported. Check the <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/SUPPORT_MATRIX.md">support matrix</a> and <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/KNOWN_UI_DIFFERENCES.md">known differences</a> before relying on a feature.</p>
+        <p>EXE-style programs using constructs such as <code>.model</code>, <code>.data</code> and <code>.code</code>, graphics video modes other than 13h, text drawn in graphics mode, file and disk services, mouse services, and EMU8086 virtual devices are not supported. Check the <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/SUPPORT_MATRIX.md">support matrix</a> and <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/KNOWN_UI_DIFFERENCES.md">known differences</a> before relying on a feature.</p>
         <p>The layout is designed for laptop and desktop screens, ideally 1366×768 or larger. The application is designed for modern browsers on Linux, Windows, macOS and ChromeOS; Chrome and Firefox on Linux are the tested reference platforms. This guide is readable on phones, but the emulator's window-based workspace is intended for a keyboard and a larger screen.</p>
       </section>
 

@@ -3,6 +3,7 @@ import { Window } from './Window';
 import { Icons } from '../icons';
 import { store, useStore } from '../store';
 import { CP437, PALETTE, VIDEO_BASE } from '../../devices/vga/textmode';
+import { GRAPHICS_HEIGHT, GRAPHICS_WIDTH, clearGraphics, isMode13, renderMode13 } from '../../devices/vga/mode13';
 import { KEYBOARD_CAPACITY } from '../../dos/environment';
 
 export const SCREEN_FONTS = [
@@ -63,8 +64,10 @@ export function ScreenWindow() {
   const cols = scr.columns;
   const rows = scr.rows;
   const cw = cols === 40 ? font.w * 2 : font.w;
-  const W = cols * cw;
-  const H = rows * font.h;
+  // Video mode 13h shows the 320x200 picture at A000h instead of the text cells at B800h.
+  const graphics = isMode13(m.mem);
+  const W = graphics ? GRAPHICS_WIDTH : cols * cw;
+  const H = graphics ? GRAPHICS_HEIGHT : rows * font.h;
 
   useEffect(() => {
     let alive = true;
@@ -86,6 +89,12 @@ export function ScreenWindow() {
     if (!c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
+    if (graphics) {
+      const image = ctx.createImageData(GRAPHICS_WIDTH, GRAPHICS_HEIGHT);
+      renderMode13(m.mem.bytes, image.data);
+      ctx.putImageData(image, 0, 0);
+      return;
+    }
     ctx.textBaseline = 'top';
     ctx.font = `${font.h}px '${font.family}'`;
     const base = VIDEO_BASE + scr.activePage * 0x1000;
@@ -120,11 +129,11 @@ export function ScreenWindow() {
   const scale = Math.min(box.w / W, box.h / H);
   const cur = scr.getCursor();
   const shapeStart = m.mem.read8(0x461);
-  const cursorVisible = m.program !== null && (shapeStart & 0x20) === 0 && cur.row < rows && cur.col < cols;
+  const cursorVisible = !graphics && m.program !== null && (shapeStart & 0x20) === 0 && cur.row < rows && cur.col < cols;
   const kb = m.env.keyboardCount();
 
   return (
-    <Window id="screen" title={`emulator screen (${cols}x${rows} chars)`} icon={<Icons.appScreen />} minW={300} minH={180}>
+    <Window id="screen" title={graphics ? `emulator screen (${GRAPHICS_WIDTH}x${GRAPHICS_HEIGHT} pixels)` : `emulator screen (${cols}x${rows} chars)`} icon={<Icons.appScreen />} minW={300} minH={180}>
       <div
         className="screen-wrap"
         ref={wrap}
@@ -146,6 +155,7 @@ export function ScreenWindow() {
           height={H}
           style={{ width: W * scale, height: H * scale, visibility: fontReady ? 'visible' : 'hidden' }}
           data-font={font.family}
+          data-video-mode={graphics ? '13h' : 'text'}
         />
         {cursorVisible && (
           <div
@@ -162,10 +172,24 @@ export function ScreenWindow() {
         )}
       </div>
       <div className="screen-bar">
-        <button className="btn3d" onClick={() => { m.env.screen.clearPage(); store.session.revision++; store.emit(); }} title="clear the emulator screen (writes spaces to video memory)">
+        <button
+          className="btn3d"
+          onClick={() => {
+            if (graphics) clearGraphics(m.mem);
+            else m.env.screen.clearPage();
+            store.session.revision++;
+            store.emit();
+          }}
+          title={graphics ? 'clear the emulator screen (writes colour 0 to every pixel in video memory)' : 'clear the emulator screen (writes spaces to video memory)'}
+        >
           clear screen
         </button>
-        <button className="btn3d" onClick={() => store.updateSettings({ screenFont: (s.settings.screenFont + 1) % SCREEN_FONTS.length })} title={`change font (current: ${font.label})`}>
+        <button
+          className="btn3d"
+          disabled={graphics}
+          onClick={() => store.updateSettings({ screenFont: (s.settings.screenFont + 1) % SCREEN_FONTS.length })}
+          title={graphics ? 'fonts apply to the text modes; video mode 13h shows pixels' : `change font (current: ${font.label})`}
+        >
           change font
         </button>
         <button

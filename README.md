@@ -30,6 +30,7 @@ applications, Wine or a virtual machine.
   - `.COM` programs that end with `RET` or `INT 21h/4Ch` return to DOS
   - text output (INT 21h, INT 10h) and keyboard input (INT 16h, INT 21h)
 - **80×25 colour text-mode screen** drawn directly from video memory, with the IBM VGA font
+- **320×200 graphics in 256 colours** (video mode 13h): draw with INT 10h/0Ch or by writing to `A000:0000`
 - **Example programs and code templates** (COM, BIN, boot sector)
 - A classic **desktop-style interface** with movable, resizable windows, modelled on EMU8086 4.08
 
@@ -60,7 +61,7 @@ emu8086-web is an independent re-creation of the EMU8086 *workflow* and is not a
 
 **Not supported yet:**
 - EXE-style programs (`.model`, `.data`, `.code`, segments)
-- graphics video modes
+- graphics video modes other than 13h, and text drawn in graphics mode
 - file, disk and mouse services
 - EMU8086's virtual devices
 
@@ -115,8 +116,9 @@ Yes, completely free, with no account and no ads.
 
 **Can it run programs written for EMU8086?**
 Most COM-style programs (`org 100h`) for coursework run unchanged. That covers direct writes to `B800:0000`, the
-supported INT 21h / INT 10h / INT 16h services, macros, `INCLUDE 'emu8086.inc'`, and `RET` or `INT 21h/4Ch` to exit.
-EXE-style programs, graphics modes and file I/O are not supported yet
+supported INT 21h / INT 10h / INT 16h services, pixels in video mode 13h, macros, `INCLUDE 'emu8086.inc'`, and
+`RET` or `INT 21h/4Ch` to exit.
+EXE-style programs, text in graphics mode and file I/O are not supported yet
 ([full list](docs/KNOWN_UI_DIFFERENCES.md)).
 
 **Can I inspect registers and memory?**
@@ -138,7 +140,8 @@ their original attribution and terms.
 
 **What are its limitations?**
 - It emulates an 8086 with the DOS and BIOS services that coursework typically uses. It is not a full PC.
-- It has no EXE programs, graphics modes, disk or file I/O, or virtual devices. INCLUDE can open only the bundled
+- It has no EXE programs, disk or file I/O, or virtual devices. Video mode 13h is the only graphics mode, and it
+  shows pixels but not text. INCLUDE can open only the bundled
   `emu8086.inc`.
 - Each run stops after 5 million instructions by default (configurable in options), so endless loops can't hang
   the page.
@@ -267,8 +270,8 @@ docs/              architecture, ADRs, UI inventory/evidence, support matrix, ve
 - [EMU8086 4.08 documentation and tutorials](https://emu8086.sergiulefter.com/documentation/): the original
   EMU8086 help with attribution on direct links (Copyright (c) 2015 by EMU8086.COM, [www.emu8086.com](http://www.emu8086.com)). F1 opens it.
 - [Architecture overview](docs/ARCHITECTURE.md): how the assembler, CPU, DOS layer, screen and debugger fit together
-- [Architecture decision records](docs/adr/) (ADR-001 to ADR-006): CPU engine, assembler, DOS/PSP, VGA text mode,
-  step back, window manager
+- [Architecture decision records](docs/adr/) (ADR-001 to ADR-007): CPU engine, assembler, DOS/PSP, VGA text mode,
+  step back, window manager, VGA graphics mode 13h
 - [Support matrix](docs/SUPPORT_MATRIX.md): instructions, addressing modes, directives and interrupt services
 - [Known differences and limitations](docs/KNOWN_UI_DIFFERENCES.md) compared with EMU8086
 - [Verification report](docs/VERIFICATION_REPORT.md): test results for every acceptance test

@@ -79,7 +79,7 @@ Raw `.bin` files do not carry presets; importing/exporting external `.binf` side
 |---|---|---|
 | INT 21h | 00h, 01h, 02h, 06h, 07h, 08h, 09h, 0Ah, 0Bh, 0Ch, 25h, 2Ah, 2Ch, 35h, 4Ch | 09h fails after 2000 bytes without `$`; 0Ah supports backspace; 4Ch reports the exit code |
 | INT 20h | terminate | |
-| INT 10h | 00h (modes 0–3, 7), 01h, 02h, 03h, 05h, 06h, 07h, 08h, 09h, 0Ah, 0Eh, 0Fh, 13h, 1003h | graphics modes → explicit stop |
+| INT 10h | 00h (text modes 0–3, 7; graphics mode 13h), 01h, 02h, 03h, 05h, 06h, 07h, 08h, 09h, 0Ah, 0Ch, 0Dh, 0Eh, 0Fh, 13h, 1003h | other graphics modes → explicit stop; see "Video mode 13h" below |
 | INT 16h | 00h, 01h, 02h, 10h, 11h | wait / peek with ZF in the returned flags |
 | INT 11h, INT 12h | equipment word, 640 KB | |
 | INT 15h | 86h wait | Run pauses for CX:DX µs |
@@ -90,5 +90,19 @@ Raw `.bin` files do not carry presets; importing/exporting external `.binf` side
 
 Programs can install their own handlers with INT 21h/25h or by writing the IVT; the CPU then vectors to them.
 
+## Video mode 13h (320×200, 256 colours)
+Supported and verified (automated tests and a visual check). It follows real VGA behaviour
+([ADR-007](adr/ADR-007-vga-mode-13h.md)).
+
+| Feature | Status |
+|---|---|
+| `INT 10h AH=00h AL=13h`; back to text with `AL=03h` | supported: clears the picture to colour 0, records the mode at `0040:0049` |
+| Direct writes to `A000:0000`, one byte per pixel at `y × 320 + x` | supported: the screen is drawn from this memory |
+| `INT 10h/0Ch` put pixel, `0Dh` get pixel (AL colour, CX column, DX row) | supported in mode 13h; no range check, as on a VGA BIOS; explicit stop in a text mode |
+| Colours | the default VGA palette; the DAC ports `3C8h`/`3C9h` are not emulated |
+| Text in graphics mode: `INT 10h` 06h–0Ah, 0Eh, 13h; `INT 21h` 01h, 02h, 06h (output), 09h, 0Ah | explicit stop |
+| `INT 10h` 01h, 02h, 03h, 05h, 0Fh, `INT 16h`, `INT 21h` 07h/08h | supported |
+| Step back, reset, **clear screen** | supported |
+
 ## Port I/O
-`IN` returns FFh/FFFFh and `OUT` is ignored. Both are logged in the debug window ("no device attached").
+`IN` returns 0 and `OUT` is ignored. Both are logged in the debug window ("no device attached").
