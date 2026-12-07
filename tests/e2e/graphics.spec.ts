@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { freshApp, pasteSource, ram } from './helpers';
+import { freshApp, pasteSource, ram, step } from './helpers';
 import { EXAMPLES } from '../../src/examples';
 
 test.beforeEach(async ({ page }) => freshApp(page));
@@ -14,15 +14,29 @@ async function canvasPixel(page: Page, x: number, y: number): Promise<number[]> 
   }, [x, y]);
 }
 
+/** Outer size of the screen window as [width, height]. */
+async function screenSize(page: Page): Promise<number[]> {
+  const b = (await page.locator('[data-win=screen]').boundingBox())!;
+  return [Math.round(b.width), Math.round(b.height)];
+}
+
+/** Shows the screen window in its text mode and returns its size. */
+async function openScreen(page: Page): Promise<number[]> {
+  await page.evaluate(() => (window as unknown as { __studio: { open(id: string): void } }).__studio.open('screen'));
+  await expect(page.locator('[data-win=screen] canvas')).toHaveAttribute('data-video-mode', 'text');
+  return screenSize(page);
+}
+
 test('video mode 13h: the screen shows the picture drawn with INT 10h/0Ch, then returns to text', async ({ page }) => {
   await pasteSource(page, example('pixels.asm'));
   await page.getByRole('button', { name: 'emulate', exact: true }).click();
+  const textSize = await openScreen(page);
   await page.getByRole('button', { name: 'run', exact: true }).click();
 
   const screen = page.locator('[data-win=screen]');
   const canvas = screen.locator('canvas');
   await expect(screen).toBeVisible();
-  await expect(screen.locator('.ttext')).toHaveText('emulator screen (320x200 pixels)');
+  await expect(screen.locator('.ttext')).toHaveText('emulator screen (40x25 chars)(320x200 pixels)');
   await expect(canvas).toHaveAttribute('data-video-mode', '13h');
   await expect(canvas).toHaveAttribute('width', '320');
   await expect(canvas).toHaveAttribute('height', '200');
@@ -35,9 +49,16 @@ test('video mode 13h: the screen shows the picture drawn with INT 10h/0Ch, then 
   expect(await canvasPixel(page, 110, 100)).toEqual([0x55, 0xff, 0x55]); // light green left edge
   expect(await canvasPixel(page, 160, 100)).toEqual([0xff, 0x55, 0x55]); // light red diagonal
   expect(await canvasPixel(page, 161, 100)).toEqual([0, 0, 0]);
-  // the picture is scaled by a whole number of square pixels
+  // as in EMU8086 the picture is not scaled (320x200 at the top left) and the window is fitted around it
   const box = (await canvas.boundingBox())!;
-  expect(box.width / box.height).toBeCloseTo(1.6, 2);
+  const wrapBox = (await screen.locator('.screen-wrap').boundingBox())!;
+  expect([box.width, box.height]).toEqual([320, 200]);
+  expect([box.x - wrapBox.x, box.y - wrapBox.y]).toEqual([0, 0]);
+  expect([wrapBox.width, wrapBox.height]).toEqual([320, 200]);
+  await expect(page.locator('.taskbar .task[title="emulator screen (40x25 chars)(320x200 pixels)"]')).toBeVisible();
+  // the saved layout keeps the text-mode size
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('8086studio.layout.v1') ?? '{}').screen);
+  if (saved) expect(saved.w).toBeGreaterThan(400);
 
   await screen.locator('.screen-wrap').click();
   await page.keyboard.press('Space');
@@ -45,6 +66,21 @@ test('video mode 13h: the screen shows the picture drawn with INT 10h/0Ch, then 
   await expect(screen.locator('.ttext')).toHaveText('emulator screen (80x25 chars)');
   await expect(canvas).toHaveAttribute('data-video-mode', 'text');
   await expect(screen.getByRole('button', { name: 'change font' })).toBeEnabled();
+  // back in text mode the window has its text-mode size again
+  expect(await screenSize(page)).toEqual(textSize);
+});
+
+test('video mode 13h: step back over the mode set gives the screen window its text size again', async ({ page }) => {
+  await pasteSource(page, 'org 100h\nmov ax, 13h\nint 10h\nmov ah, 0\nint 16h\nret');
+  await page.getByRole('button', { name: 'emulate', exact: true }).click();
+  const textSize = await openScreen(page);
+  await step(page, 3); // MOV, INT 10h into the BIOS, and the BIOS instruction that sets the mode
+  const screen = page.locator('[data-win=screen]');
+  await expect(screen.locator('canvas')).toHaveAttribute('data-video-mode', '13h');
+  expect(await screen.locator('.screen-wrap').evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([320, 200]);
+  await page.getByRole('button', { name: 'step back' }).click();
+  await expect(screen.locator('canvas')).toHaveAttribute('data-video-mode', 'text');
+  expect(await screenSize(page)).toEqual(textSize);
 });
 
 test('video mode 13h: bytes written to A000h appear in the default 256-colour palette; clear screen works', async ({ page }) => {
@@ -66,7 +102,7 @@ test('video mode 13h: bytes written to A000h appear in the default 256-colour pa
   await screen.getByRole('button', { name: 'clear screen' }).click();
   expect(await canvasPixel(page, 15 * 20 + 5, 5)).toEqual([0, 0, 0]);
   expect(await ram(page, 0xa0000 + 15 * 20 + 5, 1)).toEqual([0]);
-  await expect(screen.locator('.ttext')).toHaveText('emulator screen (320x200 pixels)');
+  await expect(screen.locator('.ttext')).toHaveText('emulator screen (40x25 chars)(320x200 pixels)');
 });
 
 test('video mode 13h: text output stops with an explicit message', async ({ page }) => {

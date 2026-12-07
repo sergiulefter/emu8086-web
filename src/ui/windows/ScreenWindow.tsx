@@ -52,6 +52,17 @@ export function keyToBios(e: { key: string; code: string; ctrlKey: boolean; altK
   return null;
 }
 
+const WAITING_HINT = 'the program is waiting for a key: click the screen and type';
+
+/**
+ * Title of the screen window and its taskbar button. In video mode 13h EMU8086 4.08 names the
+ * character cells first, then the picture: `emulator screen (40x25 chars)(320x200 pixels)`.
+ */
+export function screenTitle(columns: number, rows: number, graphics: boolean): string {
+  const chars = `emulator screen (${columns}x${rows} chars)`;
+  return graphics ? `${chars}(${GRAPHICS_WIDTH}x${GRAPHICS_HEIGHT} pixels)` : chars;
+}
+
 export function ScreenWindow() {
   const s = useStore();
   const m = s.session.machine;
@@ -82,6 +93,20 @@ export function ScreenWindow() {
     ro.observe(el);
     return () => ro.disconnect();
   }, [s.wins.screen.open]);
+
+  // EMU8086 resizes the screen window when the video mode changes: around the picture in mode 13h,
+  // back to the text size afterwards. The window's frame is measured, since it is not a fixed size.
+  useLayoutEffect(() => {
+    if (!graphics) {
+      store.fitScreen(false, { w: 0, h: 0 }, { w: 0, h: 0 });
+      return;
+    }
+    const el = wrap.current;
+    const win = el?.closest<HTMLElement>('.win');
+    if (!el || !win || win.offsetWidth === 0) return; // closed or minimized: fitted when shown
+    const chrome = { w: win.offsetWidth - el.clientWidth, h: win.offsetHeight - el.clientHeight };
+    store.fitScreen(true, chrome, { w: GRAPHICS_WIDTH, h: GRAPHICS_HEIGHT });
+  });
 
   // draw from video RAM on every machine change
   useEffect(() => {
@@ -126,14 +151,16 @@ export function ScreenWindow() {
     }
   });
 
-  const scale = Math.min(box.w / W, box.h / H);
+  // Text is scaled to fit the window. The picture is not: as in EMU8086 4.08 it is drawn one screen
+  // pixel per pixel at the top left, and a larger window only shows more black around it.
+  const scale = graphics ? 1 : Math.min(box.w / W, box.h / H);
   const cur = scr.getCursor();
   const shapeStart = m.mem.read8(0x461);
   const cursorVisible = !graphics && m.program !== null && (shapeStart & 0x20) === 0 && cur.row < rows && cur.col < cols;
   const kb = m.env.keyboardCount();
 
   return (
-    <Window id="screen" title={graphics ? `emulator screen (${GRAPHICS_WIDTH}x${GRAPHICS_HEIGHT} pixels)` : `emulator screen (${cols}x${rows} chars)`} icon={<Icons.appScreen />} minW={300} minH={180}>
+    <Window id="screen" title={screenTitle(cols, rows, graphics)} icon={<Icons.appScreen />} minW={300} minH={180}>
       <div
         className="screen-wrap"
         ref={wrap}
@@ -202,7 +229,8 @@ export function ScreenWindow() {
         >
           {kb}/{KEYBOARD_CAPACITY}
         </button>
-        <span className="screen-hint">{m.waiting ? 'the program is waiting for a key: click the screen and type' : ''}</span>
+        {/* the narrow mode 13h window shortens the hint; the tooltip keeps all of it */}
+        <span className="screen-hint" title={m.waiting ? WAITING_HINT : undefined}>{m.waiting ? WAITING_HINT : ''}</span>
       </div>
     </Window>
   );

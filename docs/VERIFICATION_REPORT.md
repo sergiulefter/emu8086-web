@@ -231,3 +231,24 @@ as complete. Design and behaviour are recorded in [ADR-007](adr/ADR-007-vga-mode
 Limits: text is not drawn in graphics mode and the palette ports are not emulated; both are listed in
 [known differences](KNOWN_UI_DIFFERENCES.md). The optional CPU hardware-conformance suite was not rerun,
 because no CPU code changed.
+
+## Release verification: v2.1.1, mode 13h screen window compared with EMU8086 4.08 (2026-12-07)
+
+Environment: Windows 11, Node 22.23.1, Playwright with Chromium and Firefox, EMU8086 4.08.
+Package and lockfile versions are 2.1.1.
+
+| Check | Command | Result |
+|---|---|---|
+| Full unit/integration suite | `npm test` | **521 / 521 passed**; optional hardware-conformance suite skipped |
+| Full Chromium/Firefox suite | `npm run test:e2e` | **86 / 86 passed**, including 4 graphics scenarios × 2 browsers |
+| Type check and production bundle | `npm run build` | passed |
+| Picture against EMU8086 4.08 | both graphics examples, 320×200 pictures compared pixel by pixel | **0 of 64 000 pixels differ** in each |
+
+Both bundled graphics examples were run to their key wait in EMU8086 4.08 and in the production build. The pictures
+are identical, including all 256 palette colours. The comparison found two differences in the screen window, both
+fixed in this release: EMU8086 titles it `emulator screen (40x25 chars)(320x200 pixels)`, and it draws the picture
+unscaled at the top left, sizing the window to fit the picture when the mode changes. **change font** is greyed out
+in both, and both return to `emulator screen (80x25 chars)` after the key press.
+
+Limits: back in a text mode the window returns to its previous size, where EMU8086 returns to its own text size; this
+is listed in [known differences](KNOWN_UI_DIFFERENCES.md).

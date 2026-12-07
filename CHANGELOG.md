@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1 — 2026-12-07
+
+- In video mode 13h the screen window draws the picture at its real size (320×200) at the top left instead of
+  scaling it to fit, and is titled `emulator screen (40x25 chars)(320x200 pixels)`, as in EMU8086 4.08. The window
+  shrinks to fit the picture and returns to its previous size when the program goes back to a text mode. All three
+  were compared with EMU8086 4.08 running the two graphics examples, whose pictures match it pixel for pixel.
+
 ## 2.1.0 — 2026-12-07
 
 - **Video mode 13h**: `INT 10h` with `AX=0013h` switches the emulator screen to a 320×200 picture in 256 colours.

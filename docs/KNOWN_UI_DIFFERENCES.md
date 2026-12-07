@@ -70,8 +70,11 @@ explicit message. Nothing is faked.
   EMU8086 4.08: untouched cells read `00 07`.
 - Attribute bit 7 means a bright background. Blinking is not emulated, as in EMU8086.
 - Video mode 13h follows a real VGA: values 0–255 use the default VGA palette, `INT 10h/0Ch` has no range check
-  (column 320 continues on the next row), every mode set clears the picture, and the picture is scaled with
-  square pixels in a window titled `emulator screen (320x200 pixels)`. See [ADR-007](adr/ADR-007-vga-mode-13h.md).
+  (column 320 continues on the next row), every mode set clears the picture. As in EMU8086 the picture is
+  drawn unscaled at the top left of a window titled `emulator screen (40x25 chars)(320x200 pixels)`. As in EMU8086 the
+  window shrinks to fit the picture when the mode changes to 13h. Back in a text mode it returns to the size it had
+  before, where EMU8086 returns to its own text size; the saved layout keeps the text size. See
+  [ADR-007](adr/ADR-007-vga-mode-13h.md).
 - In video mode 13h the **change font** button is greyed out, no cursor is drawn, and **clear screen** sets every
   pixel to colour 0.
 - Step Back does not undo external events: keys typed, *clear screen*, or edits made in the register, memory,

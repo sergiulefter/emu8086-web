@@ -1,6 +1,7 @@
 # ADR-007: VGA graphics mode 13h
 
 **Status:** accepted. Verified by the automated tests and visually by the maintainer (2026-12-07, v2.1.0).
+Screen window compared with EMU8086 4.08 (2026-12-07, v2.1.1).
 
 ## Decision
 - `INT 10h AH=00h AL=13h` selects a 320×200 picture with 256 colours and one page. The picture is the 64 000 bytes
@@ -14,8 +15,12 @@
   is computed in 16 bits without a range check, so column 320 of row 0 is column 0 of row 1, and BH is ignored.
 - Colours come from the palette a VGA loads with mode 13h: the 16 text colours, 16 greys, 216 hues and 8 black
   entries. It is fixed. The DAC ports `3C8h`/`3C9h` are not emulated, like every other port.
-- The screen window draws the picture on a 320×200 canvas with square pixels, scaled to fit the window. A real
-  monitor stretches mode 13h to 4:3; the window does not.
+- The screen window draws the picture on a 320×200 canvas at the top left, one screen pixel per pixel and not
+  scaled, as EMU8086 4.08 does; a larger window shows more black around it. A real monitor stretches mode 13h to
+  4:3; the window does not. The window is titled `emulator screen (40x25 chars)(320x200 pixels)`, as in EMU8086.
+- Like EMU8086, the screen window is resized when the mode changes: in mode 13h it shrinks so the picture area is
+  exactly 320×200, and in a text mode (after a mode set, step back or reset) it returns to the size it had before.
+  The saved layout keeps that text-mode size.
 - **Text in graphics mode is not drawn.** `INT 10h` 06h–0Ah, 0Eh and 13h, and `INT 21h` 01h, 02h, 06h (output),
   09h and 0Ah stop with an explicit message while the mode is 13h. A real BIOS paints 8×8 glyphs into the picture;
   that needs a bitmap font the project does not ship. Cursor and keyboard services work as usual.

@@ -6,7 +6,7 @@ import { Icons } from './icons';
 import { isMode13 } from '../devices/vga/mode13';
 import { EditorWindow } from './windows/EditorWindow';
 import { EmulatorWindow } from './windows/EmulatorWindow';
-import { ScreenWindow } from './windows/ScreenWindow';
+import { ScreenWindow, screenTitle } from './windows/ScreenWindow';
 import {
   FlagsWindow, LexFlagsWindow, ListingWindow, MemoryWindow, SourceWindow, StackWindow, SymbolsWindow, ValueViewer, VarsWindow,
 } from './windows/ToolWindows';
@@ -120,7 +120,7 @@ export function App() {
           const icon = TASK_ICONS[id]?.() ?? <Icons.appTool />;
           const title = id === 'emulator' && m.program ? `emulator: ${m.program.executableName}`
             : id === 'editor' ? `emu8086-web - ${s.fileName}`
-              : id === 'screen' && isMode13(m.mem) ? 'emulator screen (320x200 pixels)' : WINDOW_TITLES[id];
+              : id === 'screen' && isMode13(m.mem) ? screenTitle(m.env.screen.columns, m.env.screen.rows, true) : WINDOW_TITLES[id];
           return (
             <button
               key={id}

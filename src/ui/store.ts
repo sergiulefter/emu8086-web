@@ -321,13 +321,43 @@ export class AppStore {
     this.emit();
   }
 
+  /** Size of the screen window in the text modes, kept while video mode 13h has fitted it to the picture. */
+  private screenTextSize: { w: number; h: number } | null = null;
+
+  /**
+   * Sizes the screen window for the video mode, as EMU8086 4.08 does when the mode changes: in mode 13h
+   * the window shrinks so the picture area is exactly `picture` (320x200), and back in a text mode it
+   * returns to the size it had before. `chrome` is the window's size minus its picture area. Returns
+   * false when nothing had to change.
+   */
+  fitScreen(graphics: boolean, chrome: { w: number; h: number }, picture: { w: number; h: number }): boolean {
+    const w = this.wins.screen;
+    if (graphics && !this.screenTextSize) {
+      this.screenTextSize = { w: w.w, h: w.h };
+      Object.assign(w, { w: chrome.w + picture.w, h: chrome.h + picture.h });
+    } else if (!graphics && this.screenTextSize) {
+      Object.assign(w, this.screenTextSize);
+      this.screenTextSize = null;
+    } else {
+      return false;
+    }
+    this.emit();
+    return true;
+  }
+
   saveLayout(): void {
     const out: Partial<Record<WinId, Partial<Win>>> = {};
-    for (const w of Object.values(this.wins)) out[w.id] = { x: Math.round(w.x), y: Math.round(w.y), w: Math.round(w.w), h: Math.round(w.h) };
+    for (const w of Object.values(this.wins)) {
+      // the screen window is remembered at its text-mode size, not fitted to a graphics picture
+      const size = w.id === 'screen' && this.screenTextSize ? this.screenTextSize : w;
+      out[w.id] = { x: Math.round(w.x), y: Math.round(w.y), w: Math.round(size.w), h: Math.round(size.h) };
+    }
     saveJson(LAYOUT_KEY, out);
   }
 
   resetLayout(): void {
+    // the default size is a text-mode size; in mode 13h the screen window is fitted again
+    this.screenTextSize = null;
     const layout = defaultLayout();
     for (const id of Object.keys(layout) as WinId[]) Object.assign(this.wins[id], layout[id], { maximized: false });
     this.saveLayout();
@@ -363,6 +393,8 @@ export class AppStore {
       w.w = cw - 4;
       w.h = rh - 4;
     });
+    // a tiled screen window keeps its tile when the program returns to a text mode
+    if (this.screenTextSize && order.includes(this.wins.screen)) this.screenTextSize = { w: this.wins.screen.w, h: this.wins.screen.h };
     this.saveLayout();
     this.emit();
   }
