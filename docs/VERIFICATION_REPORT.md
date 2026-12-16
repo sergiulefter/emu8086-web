@@ -252,3 +252,19 @@ in both, and both return to `emulator screen (80x25 chars)` after the key press.
 
 Limits: back in a text mode the window returns to its previous size, where EMU8086 returns to its own text size; this
 is listed in [known differences](KNOWN_UI_DIFFERENCES.md).
+
+## Release verification for v2.1.2 — taskbar and window controls (2026-12-16)
+
+The release was tested on Linux with Node 22.23.1. The production preview showed **emu8086-web 2.1.2** in
+**Help → About**.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **521 / 521 passed**. The optional hardware-conformance suite was skipped. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=4` | **92 / 92 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+The browser tests restore the last minimised editor, check keyboard focus and continue typing into unsaved
+code. They also verify that closed windows leave the taskbar, that reopening the emulator preserves the
+instruction pointer, and that closing the emulator stops execution while minimising it keeps it running.

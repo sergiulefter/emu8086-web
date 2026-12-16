@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.1.2 — 2026-12-16
+
+- **Taskbar** buttons now restore minimised windows even when every window is hidden. Restoring the code editor
+  also returns keyboard focus to your code so you can keep typing.
+- **Close** removes a window from the taskbar. Use **windows → show** to reopen it. The code editor stays
+  available on the taskbar when you click **X**, with unsaved edits intact.
+- Closing the emulator stops execution and preserves the program state. Minimising it lets the program keep running.
+
 ## 2.1.1 — 2026-12-07
 
 - In video mode 13h the screen window draws the picture at its real size (320×200) at the top left instead of
