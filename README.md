@@ -81,9 +81,10 @@ Programs that use any of these get a clear message instead of failing silently.
    **screen, source, reset, aux, vars, debug, stack** and **flags** windows.
 5. If the program waits for a key, click the emulator screen and type.
 
-Every window can be moved, resized, minimised, maximised and closed. Minimised and closed windows come back from
-the task bar at the bottom. Its **windows** button can cascade or tile all windows, show any window, or reset
-the layout. The app remembers the window layout and your current source between visits, using browser storage.
+Click a minimised window on the task bar to restore it. **X** closes the window and removes its task bar button.
+The code editor is the one exception. Its **X** minimises it so your code stays accessible. Closing the emulator
+stops execution. Use **windows → show** to reopen a closed window. The **windows** menu also lets you cascade
+or tile windows and reset the layout. The app saves the layout and your current source in browser storage.
 
 | Key | Action | Key | Action |
 |---|---|---|---|

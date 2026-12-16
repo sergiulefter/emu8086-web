@@ -44,7 +44,7 @@ function emulatorMenus(): MenuDef[] {
         { label: "save the emulator's state", disabled: true, title: 'not supported yet' },
         { label: 'load from previous state', disabled: true, title: 'not supported yet' },
         'sep',
-        { label: 'close the emulator', action: () => { store.session.stop(); store.close('emulator'); } },
+        { label: 'close the emulator', action: () => store.close('emulator') },
       ],
     },
     {

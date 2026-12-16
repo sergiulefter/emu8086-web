@@ -180,7 +180,7 @@ function saveJson(key: string, value: unknown): void {
 export class AppStore {
   version = 0;
   wins: Record<WinId, Win>;
-  active: WinId = 'editor';
+  active: WinId | null = 'editor';
   private zTop = 10;
   private listeners = new Set<() => void>();
 
@@ -286,8 +286,10 @@ export class AppStore {
   }
 
   close(id: WinId): void {
+    if (id === 'emulator') this.session.stop();
     const w = this.wins[id];
     w.open = false;
+    w.minimized = false;
     w.maximized = false;
     if (id === 'message') this.message = null;
     if (id === 'confirm') this.confirm = null;
@@ -312,7 +314,8 @@ export class AppStore {
     for (const w of Object.values(this.wins)) {
       if (w.open && !w.minimized && (!best || w.z > best.z)) best = w;
     }
-    this.active = best ? best.id : 'editor';
+    // A minimized editor must regain focus when restored, even if it was the last window.
+    this.active = best?.id ?? null;
   }
 
   setGeometry(id: WinId, g: Partial<Pick<Win, 'x' | 'y' | 'w' | 'h'>>, persist = false): void {

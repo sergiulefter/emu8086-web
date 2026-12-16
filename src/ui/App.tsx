@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { store, useStore, TASK_WINDOWS, WINDOW_TITLES, type WinId } from './store';
+import { store, useStore, TASK_WINDOWS, WINDOW_TITLES } from './store';
 import * as A from './actions';
 import { MenuPopup } from './Menu';
 import { Icons } from './icons';
@@ -12,9 +12,6 @@ import {
 } from './windows/ToolWindows';
 import { AboutDialog, ConfirmDialog, GotoDialog, MessageDialog, OptionsDialog, StatusDialog, TemplateDialog } from './windows/Dialogs';
 import { AsciiWindow, CalculatorWindow, ConvertorWindow, DebugLogWindow } from './windows/Utilities';
-
-/** Kept in the task bar while a program is loaded, even after being closed, so they can be restored. */
-const PINNED_WHEN_LOADED: WinId[] = ['emulator', 'screen', 'source'];
 
 const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   editor: () => <Icons.appEditor />,
@@ -70,7 +67,7 @@ export function App() {
   }, []);
 
   const m = s.session.machine;
-  const tasks = TASK_WINDOWS.filter((id) => s.wins[id].open || (m.program !== null && PINNED_WHEN_LOADED.includes(id)));
+  const tasks = TASK_WINDOWS.filter((id) => s.wins[id].open);
   const state = !m.program ? '' : s.session.running ? (m.waiting ? 'waiting for input' : 'running') : m.stopEvent ? 'terminated' : 'ready';
 
   return (
@@ -124,11 +121,20 @@ export function App() {
           return (
             <button
               key={id}
-              className={`task ${s.active === id && w.open && !w.minimized ? 'active' : ''} ${w.minimized || !w.open ? 'minimized' : ''}`}
-              title={w.open ? title : `${title} (closed: click to show)`}
+              className={`task ${w.minimized ? 'minimized' : s.active === id ? 'active' : ''}`}
+              title={title}
               onClick={() => {
-                if (!w.open || w.minimized || s.active !== id) store.open(id);
-                else store.minimize(id);
+                if (!w.minimized && s.active === id) {
+                  store.minimize(id);
+                  return;
+                }
+                store.open(id);
+                if (id === 'editor') {
+                  // CodeMirror can take keyboard focus once the window is visible again.
+                  requestAnimationFrame(() => {
+                    if (store.active === 'editor') store.editor?.focus();
+                  });
+                }
               }}
             >
               {icon}

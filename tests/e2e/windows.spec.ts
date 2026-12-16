@@ -70,7 +70,8 @@ test('T007: editor, emulator, screen, source and value viewer coexist and behave
   const src = page.locator('[data-win=source]');
   await page.locator('.taskbar').getByRole('button', { name: 'original source code' }).click();
   await src.getByRole('button', { name: 'Close' }).click();
-  await expect(src).toBeHidden();
+  await expect(src).toHaveCount(0);
+  await expect(page.locator('.taskbar').getByRole('button', { name: 'original source code' })).toHaveCount(0);
   await emu.getByRole('button', { name: 'source', exact: true }).click();
   await expect(src).toBeVisible();
   await expect(src.locator('.src-line.cur')).toHaveAttribute('data-line', '3');
@@ -177,7 +178,25 @@ test('new file from the code template dialog', async ({ page }) => {
   expect(text).toContain('#make_bin#');
 });
 
-test('a closed emulator can be restored from the task bar with its state intact', async ({ page }) => {
+test('the last editor stays on the task bar after Minimize or Close', async ({ page }) => {
+  const editor = page.locator('[data-win=editor]');
+  const task = page.locator('.taskbar').getByRole('button', { name: 'emu8086-web - noname.asm' });
+  await pasteSource(page, 'org 100');
+
+  for (const control of [editor.getByRole('button', { name: 'Minimize' }), task, editor.getByRole('button', { name: 'Close' })]) {
+    await control.click();
+    await expect(editor).toBeHidden();
+    await expect(task).toHaveClass(/minimized/);
+    await task.click();
+    await expect(editor).toBeVisible();
+    await expect(task).toHaveClass(/active/);
+    await expect(editor.locator('.cm-content')).toBeFocused();
+  }
+  await page.keyboard.insertText('h');
+  await expect(editor.locator('.cm-content')).toHaveText('org 100h');
+});
+
+test('closing the emulator removes its task until reopened from windows > show', async ({ page }) => {
   await pasteSource(page, fixture('T001_professor_H.asm'));
   await page.keyboard.press('F5');
   await page.keyboard.press('F8');
@@ -185,13 +204,44 @@ test('a closed emulator can be restored from the task bar with its state intact'
   const emu = page.locator('[data-win=emulator]');
   await expect(emu.locator('input[aria-label="IP"]')).toHaveValue('0105');
   await emu.getByRole('button', { name: 'Close' }).click();
-  await expect(emu).toBeHidden();
+  await expect(emu).toHaveCount(0);
   const task = page.locator('.taskbar').getByRole('button', { name: /^emulator: noname\.com_/ });
-  await expect(task).toHaveClass(/minimized/);
-  await task.click();
+  await expect(task).toHaveCount(0);
+  await page.locator('.taskbar').getByRole('button', { name: /windows/ }).click();
+  await page.getByRole('menuitem', { name: 'show' }).hover();
+  await page.getByRole('menu').getByRole('menuitem', { name: 'emulator', exact: true }).click();
+  await expect(task).toHaveClass(/active/);
   await expect(emu).toBeVisible();
   await expect(emu.locator('input[aria-label="IP"]')).toHaveValue('0105');
   await expect(emu).toHaveClass(/active/);
+});
+
+test('only an open screen has a task bar button', async ({ page }) => {
+  await pasteSource(page, fixture('T001_professor_H.asm'));
+  await page.keyboard.press('F5');
+  const task = page.locator('.taskbar').getByRole('button', { name: /^emulator screen/ });
+  const screen = page.locator('[data-win=screen]');
+  await expect(task).toHaveCount(0);
+  await page.getByRole('button', { name: 'screen', exact: true }).click();
+  await screen.getByRole('button', { name: 'Minimize' }).click();
+  await expect(task).toHaveClass(/minimized/);
+  await task.click();
+  await screen.getByRole('button', { name: 'Close' }).click();
+  await expect(screen).toHaveCount(0);
+  await expect(task).toHaveCount(0);
+});
+
+test('minimizing keeps execution running and closing the emulator stops it', async ({ page }) => {
+  await pasteSource(page, 'org 100h\nagain: jmp again');
+  await page.keyboard.press('F5');
+  const emu = page.locator('[data-win=emulator]');
+  await emu.getByRole('slider', { name: 'step delay' }).press('End');
+  await page.keyboard.press('F9');
+  await emu.getByRole('button', { name: 'Minimize' }).click();
+  await expect(page.locator('.tb-status')).toHaveText('emulator: running');
+  await page.locator('.taskbar').getByRole('button', { name: /^emulator:/ }).click();
+  await emu.getByRole('button', { name: 'Close' }).click();
+  await expect(page.locator('.tb-status')).toHaveText('emulator: ready');
 });
 
 test('windows menu can show any closed window', async ({ page }) => {
