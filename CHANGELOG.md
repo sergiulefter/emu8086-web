@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 3.0.0 — 2026-12-20
 
 - License original project code under [GPLv3 only](LICENSE) with [section 7 terms](ADDITIONAL_TERMS.md)
   for attribution and identification of modified versions. Existing grants and third-party terms remain in effect.
+- **Help → About** links to the source for the deployed build, the license and third-party credits.
+- The shorter footer gives the editor more space and keeps the getting-started guide easy to reach on phones.
+- The [README](README.md) opens with a step-back example. The original Windows manual now links to
+  the web emulator’s compatibility guide, and obsolete setup advice is marked for exclusion from search.
+- Simplify page titles, descriptions and social previews. Move hosting instructions into the
+  [deployment guide](docs/DEPLOYMENT.md).
 
 ## 2.1.2 — 2026-12-16
 

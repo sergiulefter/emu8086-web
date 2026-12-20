@@ -1,7 +1,7 @@
 {
   "name": "emu8086-web",
   "private": true,
-  "version": "2.1.2",
+  "version": "3.0.0",
   "description": "Free online 8086 emulator, assembler and debugger. Run EMU8086-style programs in your browser and step backward through instructions.",
   "type": "module",
   "license": "GPL-3.0-only",

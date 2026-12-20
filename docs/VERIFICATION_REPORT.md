@@ -266,3 +266,18 @@ The release was tested on Linux with Node 22.23.1. The production preview showed
 The browser tests restore the last minimised editor, check keyboard focus and continue typing into unsaved
 code. They also verify that closed windows leave the taskbar, that reopening the emulator preserves the
 instruction pointer, and that closing the emulator stops execution while minimising it keeps it running.
+
+## Release verification for v3.0.0 — licensing and project information (2026-12-20)
+
+Tested on Windows with Node 22.23.1.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **520 / 520 passed**. The optional hardware-conformance suite was skipped. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=4` | **96 / 96 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+In Chromium and Firefox, the local production build linked to the source repository and
+`LICENSES.txt` from **Help → About**. The notice included the same source link, the author
+credit and the GPLv3 text. The dialog content fit without scrolling at 1366 × 768.
