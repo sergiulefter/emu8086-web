@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * The emulated machine: memory + CPU + DOS environment + debugger state.
  *

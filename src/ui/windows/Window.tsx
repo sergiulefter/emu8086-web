@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { useRef, type ReactNode, type PointerEvent as RPointerEvent } from 'react';
 import { useStore, type WinId } from '../store';
 

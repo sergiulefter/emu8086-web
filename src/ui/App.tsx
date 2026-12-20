@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { useEffect, useRef, useState } from 'react';
 import { store, useStore, TASK_WINDOWS, WINDOW_TITLES } from './store';
 import * as A from './actions';

@@ -48,6 +48,17 @@ test('editor menus match EMU8086 4.08', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'help' }).click();
   await page.getByRole('menuitem', { name: 'about...' }).click();
   await expect(page.getByTestId('about-version')).toHaveText(`emu8086-web ${version}`);
+  const about = page.locator('[data-win=about]');
+  await expect(about).toContainText('Original emu8086-web by Sergiu Lefter');
+  await expect(about).toContainText('GPLv3');
+  const license = about.getByRole('link', { name: 'License and credits' });
+  await expect(license).toBeVisible();
+  const response = await page.request.get(await license.evaluate(a => (a as HTMLAnchorElement).href));
+  expect(response.ok()).toBe(true);
+  const notices = await response.text();
+  expect(notices).toContain('END OF TERMS AND CONDITIONS');
+  expect(notices).toContain('Original emu8086-web by Sergiu Lefter');
+  await expect(about.getByRole('link', { name: 'Source code' })).toBeVisible();
   const github = page.getByTestId('about-github');
   await expect(github).toHaveText('GitHub');
   await expect(github).toHaveAttribute('href', 'https://github.com/sergiulefter/emu8086-web');

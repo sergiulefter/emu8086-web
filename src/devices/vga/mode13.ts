@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * VGA graphics mode 13h: 320x200 pixels, 256 colours, one page.
  *

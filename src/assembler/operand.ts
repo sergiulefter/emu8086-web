@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Expression and operand parsing for the assembler.
  *

@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { tokenizeLine } from './editor/asmEditor';
 
 const COLORS: Record<string, string> = {

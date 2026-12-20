@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * debug.exe-style commands for the "debug log" window (EMU8086 "debug"
  * button). All numbers are hexadecimal without suffix, as in debug.exe.

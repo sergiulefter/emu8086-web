@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * 1 MiB real-mode memory. Physical addresses wrap at 0xFFFFF exactly like
  * the 8086's 20-bit address bus.

@@ -1,29 +1,40 @@
 import { describe, expect, it } from 'vitest';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { build } from 'vite';
 
 const read = (path: string) => readFileSync(path, 'utf8');
-const name = 'emu8086-web Source-Available License v1.0';
+const attribution = 'Original emu8086-web by Sergiu Lefter';
 
 describe('project licence', () => {
-  it('identifies the licensor and the boundary with MIT releases', () => {
-    const text = read('LICENSE');
-    expect(text.split(/\r?\n/)[0]).toBe(name);
-    expect(text).toContain('Copyright (c) 2026 Sergiu Lefter');
-    expect(text).toContain('v1.3.5 (d9f77b90500ae3ea8fad795499fffcb4568fced4)');
-    expect(text).toContain('Earlier MIT grants remain in force');
+  it('keeps the GPLv3 template separate from the project terms', () => {
+    // GitHub's GPL-3.0 template, normalised for Windows checkouts.
+    const license = read('LICENSE').replaceAll('\r\n', '\n');
+    expect(createHash('sha256').update(license).digest('hex')).toBe(
+      '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986',
+    );
+    const terms = read('ADDITIONAL_TERMS.md');
+    expect(terms).toContain(attribution);
+    expect(terms).toContain('7b');
+    expect(terms).toContain('7c');
+    for (const path of ['src/main.tsx', 'src/cpu/cpu.ts', 'src/assembler/assembler.ts']) {
+      const header = read(path).split('\n')[0];
+      expect(header, path).toContain('GPL-3.0-only');
+      expect(header, path).toContain('ADDITIONAL_TERMS.md');
+    }
   });
 
-  it('points package metadata and the README to the custom licence', () => {
-    expect(JSON.parse(read('package.json')).license).toBe('SEE LICENSE IN LICENSE');
-    expect(JSON.parse(read('package-lock.json')).packages[''].license).toBe('SEE LICENSE IN LICENSE');
-    expect(read('README.md')).toContain(name);
-    expect(read('README.md')).toMatch(/## License[\s\S]*\[LICENSE\]\(LICENSE\)/);
+  it('identifies GPLv3 only in package metadata and links the notices', () => {
+    expect(JSON.parse(read('package.json')).license).toBe('GPL-3.0-only');
+    expect(JSON.parse(read('package-lock.json')).packages[''].license).toBe('GPL-3.0-only');
+    for (const file of ['README.md', 'CONTRIBUTING.md']) {
+      expect(read(file)).toContain('](LICENSE)');
+      expect(read(file)).toContain('](ADDITIONAL_TERMS.md)');
+    }
   });
 
   it('presents the contribution grant before a pull request is submitted', () => {
     expect(read('README.md')).toContain('](CONTRIBUTING.md)');
-    expect(read('CONTRIBUTING.md')).toContain('[LICENSE](LICENSE)');
     const template = read('.github/pull_request_template.md');
     expect(template).toContain('/blob/main/LICENSE)');
     expect(template).toContain('/blob/main/CONTRIBUTING.md)');
@@ -38,6 +49,8 @@ describe('project licence', () => {
 
     const [project, thirdParty] = String(notices.source).split('Third-party materials and their respective terms');
     expect(project).toContain(read('LICENSE').trim());
+    expect(project).toContain(read('ADDITIONAL_TERMS.md').trim());
+    expect(project).toContain('Corresponding source: ');
     for (const credit of ['CC BY-SA 4.0', 'VileR', 'fonts/LICENSE-oldschool-pc-fonts.txt', 'EMU8086.COM',
       'http://www.emu8086.com', 'Barry Allyn', 'emu8086.inc', 'classroom examples']) {
       expect(thirdParty).toContain(credit);

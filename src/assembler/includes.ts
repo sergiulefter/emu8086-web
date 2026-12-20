@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Include files bundled with emu8086-web, as INCLUDE finds them in EMU8086's Inc folder.
  *

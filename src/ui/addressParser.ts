@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Parses addresses typed into the memory / disassembly address boxes:
  *   0700:0100   B800:0   DS:[BX]   CS:IP   ES:DI   SS:[BP+2]   msg   DS:msg   B8000 (physical)

@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Emulator "Load": opens a source (.asm → editor + emulate) or a raw
  * executable (.com / .bin) which is loaded without source information.

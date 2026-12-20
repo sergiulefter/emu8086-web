@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Example programs bundled with emu8086-web (original code written for this
  * project, plus the two classroom programs from the course).

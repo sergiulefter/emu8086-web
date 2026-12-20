@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Application state: in-page window manager, editor document, assembler
  * results and the emulator session. React components subscribe through

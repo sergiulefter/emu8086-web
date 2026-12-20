@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Source preprocessor: INCLUDE files and MACRO … ENDM expansion, run before the assembler parses lines.
  *

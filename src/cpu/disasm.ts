@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * 8086 disassembler producing EMU8086 4.08 text, as its emulator and debug.exe emulation show it:
  * uppercase mnemonics with its condition-code spellings (JZ, JNE, JNB, JNBE, JPE, JNL, JNLE …),

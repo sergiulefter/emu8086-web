@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Multi-pass 8086 assembler for EMU8086/MASM-style source.
  *

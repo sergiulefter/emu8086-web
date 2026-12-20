@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- License original project code under [GPLv3 only](LICENSE) with [section 7 terms](ADDITIONAL_TERMS.md)
+  for attribution and identification of modified versions. Existing grants and third-party terms remain in effect.
+
 ## 2.1.2 — 2026-12-16
 
 - **Taskbar** buttons now restore minimised windows even when every window is hidden. Restoring the code editor
@@ -29,7 +34,7 @@
 
 - Adopt the emu8086-web Source-Available License v1.0 for original project material after v1.3.5.
   Private self-hosting is free. Public hosting requires prior written permission. Existing MIT grants
-  and third-party terms continue to apply to their respective material. See [LICENSE](LICENSE).
+  and third-party terms continue to apply to their respective material. See the [v2.0.0 license](https://github.com/sergiulefter/emu8086-web/blob/v2.0.0/LICENSE).
 - The About dialog links to the production license and credits. The build includes the full project license
   alongside the EMU8086, font and dependency notices in `LICENSES.txt`.
 - Direct links to the original EMU8086 help pages display the copyright notice and source link.

@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Window } from './Window';
 import { Icons } from '../icons';

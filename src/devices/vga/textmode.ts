@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * CGA/VGA colour text mode, backed directly by emulated RAM at B800:0000.
  *

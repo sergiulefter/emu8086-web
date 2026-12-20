@@ -10,62 +10,73 @@ import { join } from 'node:path';
  * bundled package has no licence file.
  */
 function bundledLicenses(): Plugin {
+  function licenseText() {
+    const root = process.cwd();
+    const findDir = (name: string, from: string) =>
+      [join(from, 'node_modules', name), join(root, 'node_modules', name)].find((d) => existsSync(join(d, 'package.json')));
+    const seen = new Map<string, { version: string; license: string; text: string }>();
+    const visit = (name: string, from: string) => {
+      if (seen.has(name)) return;
+      const dir = findDir(name, from);
+      if (!dir) throw new Error(`bundled-licenses: cannot find package ${name}`);
+      const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+      const file = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
+      if (!file) throw new Error(`bundled-licenses: ${name} has no LICENSE file`);
+      seen.set(name, { version: pkg.version, license: pkg.license, text: readFileSync(join(dir, file), 'utf8').trim() });
+      for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
+    };
+    const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    for (const dep of Object.keys(own.dependencies ?? {})) visit(dep, root);
+    const parts = [
+      'emu8086-web - licences',
+      '=======================',
+      '',
+      'Corresponding source: ' + sourceUrl,
+      '',
+      readFileSync(join(root, 'ADDITIONAL_TERMS.md'), 'utf8').trim(),
+      '',
+      readFileSync(join(root, 'LICENSE'), 'utf8').trim(),
+      '',
+      'Third-party materials and their respective terms',
+      '===============================================',
+      '',
+      'The fonts in fonts/ are The Ultimate Oldschool PC Font Pack by VileR (int10h.org), licensed under',
+      'CC BY-SA 4.0 (see fonts/LICENSE-oldschool-pc-fonts.txt). The fonts are distributed unmodified.',
+      '',
+      'documentation/ contains the original EMU8086 4.08 documentation with attribution on the served pages.',
+      'Copyright (c) 2015 by EMU8086.COM All rights reserved. Portions Copyright 1997-2010 Barry Allyn.',
+      'The emu8086 ReadMe allows reproducing it with this copyright notice and a link to http://www.emu8086.com.',
+      '',
+      'The application bundle includes EMU8086 4.08\'s emu8086.inc, unchanged, for INCLUDE \'emu8086.inc\'.',
+      'Copyright (c) 2015 by EMU8086.COM All rights reserved. http://www.emu8086.com',
+      'The emu8086-web license grants no rights in this file.',
+      '',
+      'The two video memory classroom examples (H and diagonal HELLO) come from university course material.',
+      'Sergiu Lefter has permission to publish them as examples. Their rights remain with their respective holders.',
+      '',
+      'The application bundle (assets/*.js) includes the following third-party packages:',
+      ...[...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([name, p]) => [
+        '',
+        '-'.repeat(78),
+        `${name} ${p.version} (${p.license})`,
+        '-'.repeat(78),
+        p.text,
+      ]),
+      '',
+    ];
+    return parts.join('\n');
+  }
+
   return {
     name: 'bundled-licenses',
-    apply: 'build',
+    configureServer(server) {
+      server.middlewares.use('/LICENSES.txt', (_req, res) => {
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.end(licenseText());
+      });
+    },
     generateBundle() {
-      const root = process.cwd();
-      const findDir = (name: string, from: string) =>
-        [join(from, 'node_modules', name), join(root, 'node_modules', name)].find((d) => existsSync(join(d, 'package.json')));
-      const seen = new Map<string, { version: string; license: string; text: string }>();
-      const visit = (name: string, from: string) => {
-        if (seen.has(name)) return;
-        const dir = findDir(name, from);
-        if (!dir) throw new Error(`bundled-licenses: cannot find package ${name}`);
-        const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
-        const file = readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\.(md|txt))?$/i.test(f));
-        if (!file) throw new Error(`bundled-licenses: ${name} has no LICENSE file`);
-        seen.set(name, { version: pkg.version, license: pkg.license, text: readFileSync(join(dir, file), 'utf8').trim() });
-        for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
-      };
-      const own = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-      for (const dep of Object.keys(own.dependencies ?? {})) visit(dep, root);
-      const parts = [
-        'emu8086-web - licences',
-        '=======================',
-        '',
-        'Project license (original material for which Sergiu Lefter controls licensing rights)',
-        '',
-        readFileSync(join(root, 'LICENSE'), 'utf8').trim(),
-        '',
-        'Third-party materials and their respective terms',
-        '===============================================',
-        '',
-        'The fonts in fonts/ are The Ultimate Oldschool PC Font Pack by VileR (int10h.org), licensed under',
-        'CC BY-SA 4.0 (see fonts/LICENSE-oldschool-pc-fonts.txt). The fonts are distributed unmodified.',
-        '',
-        'documentation/ contains the original EMU8086 4.08 documentation with attribution on the served pages.',
-        'Copyright (c) 2015 by EMU8086.COM All rights reserved. Portions Copyright 1997-2010 Barry Allyn.',
-        'The emu8086 ReadMe allows reproducing it with this copyright notice and a link to http://www.emu8086.com.',
-        '',
-        'The application bundle includes EMU8086 4.08\'s emu8086.inc, unchanged, for INCLUDE \'emu8086.inc\'.',
-        'Copyright (c) 2015 by EMU8086.COM All rights reserved. http://www.emu8086.com',
-        'The emu8086-web license grants no rights in this file.',
-        '',
-        'The two video memory classroom examples (H and diagonal HELLO) come from university course material.',
-        'Sergiu Lefter has permission to publish them as examples. Their rights remain with their respective holders.',
-        '',
-        'The application bundle (assets/*.js) includes the following third-party packages:',
-        ...[...seen.entries()].sort(([a], [b]) => a.localeCompare(b)).flatMap(([name, p]) => [
-          '',
-          '-'.repeat(78),
-          `${name} ${p.version} (${p.license})`,
-          '-'.repeat(78),
-          p.text,
-        ]),
-        '',
-      ];
-      this.emitFile({ type: 'asset', fileName: 'LICENSES.txt', source: parts.join('\n') });
+      this.emitFile({ type: 'asset', fileName: 'LICENSES.txt', source: licenseText() });
     },
   };
 }
@@ -130,11 +141,17 @@ function staticPageIndexes(): Plugin {
   };
 }
 
-/** The single source of the app version: package.json, exposed to the code as __APP_VERSION__ (see src/version.ts). */
-const APP_VERSION = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')).version as string;
+// Pin the official hosted build to its source. Other distributors can supply an archive URL.
+const pkg = JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8'));
+const repo = pkg.repository.url.replace(/^git\+|\.git$/g, '');
+const commit = process.env.WORKERS_CI_COMMIT_SHA;
+const sourceUrl = process.env.VITE_SOURCE_URL || (commit ? repo + '/tree/' + commit : repo);
 
 export default defineConfig(({ command }) => ({
-  define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __SOURCE_URL__: JSON.stringify(sourceUrl),
+  },
   // Production builds use relative URLs so the same dist/ works at any path,
   // e.g. Cloudflare static hosting or `npm run preview`.
   base: command === 'build' ? './' : '/',

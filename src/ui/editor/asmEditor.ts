@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * CodeMirror 6 configuration for the source editor and helpers shared with
  * the read-only "original source code" window.

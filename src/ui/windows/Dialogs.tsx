@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { useEffect, useRef, useState } from 'react';
 import { Window } from './Window';
 import { Icons } from '../icons';
@@ -5,7 +6,7 @@ import { MenuPopup } from '../Menu';
 import { store, useStore, type MessageBox } from '../store';
 import * as A from '../actions';
 import { SCREEN_FONTS } from './ScreenWindow';
-import { APP_VERSION, REPO_URL } from '../../version';
+import { APP_VERSION, REPO_URL, SOURCE_URL } from '../../version';
 
 function MsgIcon({ icon }: { icon: MessageBox['icon'] }) {
   if (icon === 'error') return <Icons.bigError />;
@@ -254,15 +255,18 @@ export function AboutDialog() {
         <div className="msg-body" style={{ flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
           <b style={{ fontSize: 14 }} data-testid="about-version">emu8086-web {APP_VERSION}</b>
           <span>Independent browser assembler and emulator modelled on EMU8086 4.08.</span>
-          <span>Runs in this tab without a server, account or network access.</span>
           <span>
-            Source code, issues and releases:{' '}
-            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" data-testid="about-github">
-              GitHub
-            </a>
-            {import.meta.env.PROD && <> · <a href="./LICENSES.txt" target="_blank" rel="noopener noreferrer">License and credits</a></>}
+            Original emu8086-web by <a href="https://sergiulefter.com/" target="_blank" rel="noopener noreferrer">Sergiu Lefter</a>
           </span>
-          <span>Original project material is source-available. Private hosting is free. Public hosting requires prior written permission.</span>
+          <span>
+            © 2026 Sergiu Lefter. You may modify and redistribute the original code under GPLv3 only,
+            with the section 7 terms. It comes without warranty.
+          </span>
+          <span>
+            <a href="./LICENSES.txt" target="_blank" rel="noopener noreferrer">License and credits</a>
+            {' · '}<a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">Source code</a>
+            {' · '}<a href={REPO_URL} target="_blank" rel="noopener noreferrer" data-testid="about-github">GitHub</a>
+          </span>
           <span style={{ color: '#555' }}>
             EMU8086 documentation and macro library © EMU8086.COM.
             Fonts: The Ultimate Oldschool PC Font Pack by VileR (int10h.org), CC BY-SA 4.0.

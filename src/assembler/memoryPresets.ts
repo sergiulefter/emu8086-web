@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { ADDRESS_MASK, MEMORY_SIZE, physical } from '../cpu/memory';
 import { AsmError, type MemoryPreset } from './types';
 

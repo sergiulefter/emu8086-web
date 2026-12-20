@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 export class AsmError extends Error {
   constructor(message: string, readonly line: number, readonly col: number, readonly length = 1) {
     super(message);

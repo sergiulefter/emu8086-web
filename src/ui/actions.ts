@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * User commands shared by menus, toolbars and keyboard shortcuts.
  * Local files only: File System Access API where available (Chrome),

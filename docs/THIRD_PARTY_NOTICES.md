@@ -2,9 +2,9 @@
 
 ## This project's licence
 
-The [emu8086-web Source-Available License v1.0](../LICENSE) applies only to original material for which
-Sergiu Lefter controls licensing rights. Historical MIT grants remain in effect for previously licensed
-material, including the project source at v1.3.5.
+Original project code is licensed under [GPLv3 only](../LICENSE) with
+[section 7 terms](../ADDITIONAL_TERMS.md) for marked files. Existing grants remain in effect,
+including the [MIT license for v1.3.5](https://github.com/sergiulefter/emu8086-web/blob/d9f77b90500ae3ea8fad795499fffcb4568fced4/LICENSE).
 
 The following material retains its own terms:
 
@@ -56,7 +56,7 @@ The bundled `documentation/_readme.txt` contains viewing instructions only.
 ## Production notices
 
 Every production build writes **`LICENSES.txt`** next to `index.html`. It contains the full project
-license, separate notices for bundled third-party materials, and the complete licence text of each
+license, section 7 terms, separate notices for bundled third-party materials, and the complete licence text of each
 runtime dependency. The font licence ships alongside the fonts. The `bundled-licenses` plugin in
 `vite.config.ts` fails the build if a bundled package has no licence file. The official site serves
 the [build notices](https://emu8086.sergiulefter.com/LICENSES.txt).

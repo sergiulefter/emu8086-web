@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
  * Expression evaluator for the multi base calculator.
  * Operators (C precedence): unary - ~ ; * / % ; + - ; << >> ; & ; ^ ; |

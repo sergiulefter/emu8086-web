@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Window } from './Window';
 import { MenuBar, MenuPopup, type MenuDef, type MenuEntry } from '../Menu';

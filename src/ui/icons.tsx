@@ -1,3 +1,4 @@
+/* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /** Original SVG icons drawn for emu8086-web in a late-90s toolbar style. */
 import type { JSX } from 'react';
 

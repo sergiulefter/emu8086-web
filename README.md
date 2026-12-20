@@ -170,8 +170,11 @@ npm run preview        # http://localhost:4173
 
 ## Deployment
 
-Public deployment of a newly licensed version requires prior written permission from Sergiu Lefter.
-Private self-hosting is free, including on an internet-connected server restricted to your class or team.
+Provide the corresponding source for the code delivered to users. Cloudflare Workers
+builds link to the build commit in the project repository. For a fork or a manual
+release, set `VITE_SOURCE_URL` to the URL of the matching source tree or archive
+before building. Check **Help → About** and keep the source available for as long
+as the build is served. Review third-party terms before redistributing bundled files.
 
 The official app is hosted on Cloudflare Workers at **https://emu8086.sergiulefter.com/**.
 `wrangler.jsonc` serves `dist/` and attaches the custom domain with managed DNS and HTTPS.
@@ -286,21 +289,13 @@ docs/              architecture, ADRs, UI inventory/evidence, support matrix, ve
 
 ## License
 
-The **emu8086-web Source-Available License v1.0** covers original material for which Sergiu Lefter controls
-licensing rights. Anyone may inspect and download the source, run it locally, modify it for private use,
-and contribute through GitHub pull requests. Before submitting one, read the
-[contribution terms](CONTRIBUTING.md), including the grant to sublicense and relicense your work commercially.
-Private self-hosting is free, including for an enrolled class or a defined work team behind authentication
-or a VPN. An emulator open to anyone who registers counts as public. Public hosting, including a free
-mirror or public emulator API, requires prior written permission. The same applies to selling copies or
-redistributing them beyond the permissions in the [LICENSE](LICENSE).
+Copyright © 2026 Sergiu Lefter. Original project code is licensed under the
+[GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only).
+See the [section 7 terms](ADDITIONAL_TERMS.md) for attribution and identification
+of modified versions. You can host, modify and redistribute the project under
+these terms. When serving the built app, provide access to the matching source.
 
-The change begins at commit `c5e9343fd45e54286b10e5df5b9c623117071216`, immediately after **v1.3.5**.
-Anyone may use, modify, publicly host and distribute previously MIT-licensed code and forks under MIT,
-even if they obtain a copy after the change. Repackaging that code preserves its MIT permissions.
-New material offered solely under the custom license is subject to its restrictions. See the
-[original MIT terms](https://github.com/sergiulefter/emu8086-web/blob/d9f77b90500ae3ea8fad795499fffcb4568fced4/LICENSE).
-
-EMU8086’s documentation and macro library, the CC BY-SA 4.0 fonts, classroom material and dependencies
-retain their own terms. See the [third-party notices](docs/THIRD_PARTY_NOTICES.md). Each production build
-includes the project license and bundled credits in [LICENSES.txt](https://emu8086.sergiulefter.com/LICENSES.txt).
+Read the [contribution terms](CONTRIBUTING.md) before submitting a pull request.
+The bundled EMU8086 materials, classroom examples, fonts and dependencies retain
+their own terms. See [third-party notices](docs/THIRD_PARTY_NOTICES.md) and
+the `LICENSES.txt` included in each production build.
