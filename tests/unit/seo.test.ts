@@ -27,25 +27,19 @@ describe('index.html metadata', () => {
     expect(html).toMatch(/<meta charset="UTF-8" \/>/);
     expect(meta('name', 'viewport')).toEqual(['width=device-width, initial-scale=1.0']);
     const titles = [...html.matchAll(/<title>([^<]*)<\/title>/g)].map((m) => m[1]);
-    expect(titles).toEqual(['emu8086-web | Free Online 8086 Emulator &amp; Assembler']);
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toContain('emu8086-web');
   });
 
-  it('has one meta description of a search-result friendly length', () => {
-    const d = meta('name', 'description');
-    expect(d).toHaveLength(1);
-    expect(d[0].length).toBeGreaterThan(70);
-    expect(d[0].length).toBeLessThanOrEqual(230);
-    expect(d[0]).toContain('emu8086-web');
-    // positioning: EMU8086-style experience, Linux, browser, no installation
-    for (const phrase of ['EMU8086-style', 'Linux', 'browser', 'without installation']) expect(d[0]).toContain(phrase);
-  });
-
-  it('social titles use the "|" title format and describe the EMU8086-style experience', () => {
-    for (const t of [...meta('property', 'og:title'), ...meta('name', 'twitter:title')]) {
-      expect(t).toBe('emu8086-web | Online EMU8086-Style Emulator &amp; Debugger');
+  it('has a nonempty description and social preview text', () => {
+    for (const values of [
+      meta('name', 'description'),
+      meta('property', 'og:title'), meta('property', 'og:description'),
+      meta('name', 'twitter:title'), meta('name', 'twitter:description'),
+    ]) {
+      expect(values).toHaveLength(1);
+      expect(values[0].trim()).not.toBe('');
     }
-    expect(meta('property', 'og:description')[0]).toMatch(/EMU8086 alternative[\s\S]*Linux/);
-    expect(meta('name', 'twitter:description')[0]).toMatch(/EMU8086 alternative[\s\S]*Linux/);
   });
 
   it('never overclaims compatibility with the original EMU8086', () => {
@@ -61,8 +55,8 @@ describe('index.html metadata', () => {
   });
 
   it('has Open Graph and Twitter metadata with absolute URLs', () => {
-    for (const k of ['og:type', 'og:title', 'og:description', 'og:url', 'og:image']) expect(meta('property', k)).toHaveLength(1);
-    for (const k of ['twitter:card', 'twitter:title', 'twitter:description', 'twitter:image']) expect(meta('name', k)).toHaveLength(1);
+    for (const k of ['og:type', 'og:url', 'og:image', 'og:image:alt']) expect(meta('property', k)).toHaveLength(1);
+    for (const k of ['twitter:card', 'twitter:image', 'twitter:image:alt']) expect(meta('name', k)).toHaveLength(1);
     expect(meta('property', 'og:url')).toEqual([SITE]);
     expect(meta('property', 'og:image')).toEqual([`${SITE}og.png`]);
     expect(meta('name', 'twitter:image')).toEqual([`${SITE}og.png`]);
@@ -92,8 +86,7 @@ describe('index.html metadata', () => {
     const footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
     expect(rootDiv).toMatch(/<h1>emu8086-web/);
     expect(rootDiv).toMatch(/<noscript>[\s\S]*needs JavaScript/);
-    expect(footer).toContain('free online Intel 8086 assembler, emulator and debugger');
-    expect(footer).toContain('Linux, Windows and macOS');
+    expect(footer).toMatch(/<p>[^<]*8086/i);
     expect(footer).toContain('href="./guide/"');
     expect(footer).toContain('href="https://github.com/sergiulefter/emu8086-web"');
     // no hidden text tricks

@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>emu8086-web | Free Online 8086 Emulator &amp; Assembler</title>
-    <meta name="description" content="emu8086-web is a free online EMU8086-style assembler, emulator and debugger for Linux, Windows and macOS. Run Intel 8086 assembly in your browser without installation." />
+    <title>emu8086-web — Online 8086 Emulator &amp; Assembler</title>
+    <meta name="description" content="Run EMU8086-style assembly for free in your browser. Step forward or back through each instruction and watch registers and memory change." />
     <link rel="canonical" href="https://emu8086.sergiulefter.com/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#f3f3f3" />
@@ -17,8 +17,8 @@
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="emu8086-web" />
-    <meta property="og:title" content="emu8086-web | Online EMU8086-Style Emulator &amp; Debugger" />
-    <meta property="og:description" content="A free, browser-based EMU8086 alternative: write, run and debug Intel 8086 assembly with an EMU8086-style editor, registers, memory, breakpoints and an 80×25 text screen. Works on Linux without Wine or installation." />
+    <meta property="og:title" content="emu8086-web — Online 8086 Emulator &amp; Assembler" />
+    <meta property="og:description" content="Write and debug 8086 assembly in your browser. Step back to see how an instruction changed registers and memory." />
     <meta property="og:url" content="https://emu8086.sergiulefter.com/" />
     <meta property="og:image" content="https://emu8086.sergiulefter.com/og.png" />
     <meta property="og:image:width" content="1200" />
@@ -26,8 +26,8 @@
     <meta property="og:image:alt" content="emu8086-web running an 8086 program: editor, emulator registers and memory, and the 80×25 text screen" />
     <meta property="og:locale" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="emu8086-web | Online EMU8086-Style Emulator &amp; Debugger" />
-    <meta name="twitter:description" content="A free, browser-based EMU8086 alternative for Linux, Windows and macOS. Write, run and debug 8086 assembly with no installation." />
+    <meta name="twitter:title" content="emu8086-web — Online 8086 Emulator &amp; Assembler" />
+    <meta name="twitter:description" content="Write and debug 8086 assembly in your browser. Step back to see how an instruction changed registers and memory." />
     <meta name="twitter:image" content="https://emu8086.sergiulefter.com/og.png" />
     <meta name="twitter:image:alt" content="emu8086-web running an 8086 program: editor, emulator registers and memory, and the 80×25 text screen" />
 
@@ -36,26 +36,16 @@
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "emu8086-web",
-        "alternateName": "emu8086-web — Online 8086 Assembler, Emulator & Debugger",
-        "description": "A free, browser-based Intel 8086 assembler, emulator and debugger with an EMU8086-style interface, inspired by EMU8086 4.08. Runs EMU8086-style COM programs in modern browsers on Linux, Windows and macOS without installation.",
+        "description": "Browser-based Intel 8086 assembler, emulator and debugger for EMU8086-style programs.",
         "url": "https://emu8086.sergiulefter.com/",
         "image": "https://emu8086.sergiulefter.com/og.png",
         "applicationCategory": "DeveloperApplication",
         "applicationSubCategory": "Assembler and CPU emulator",
-        "operatingSystem": "Any operating system with a modern web browser (Windows, macOS, Linux, ChromeOS)",
+        "operatingSystem": "Cross-platform",
         "browserRequirements": "Requires JavaScript. Tested in Chrome and Firefox.",
         "inLanguage": "en",
         "isAccessibleForFree": true,
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "featureList": [
-          "Intel 8086 CPU emulation",
-          "EMU8086/MASM-style assembler with line and column error messages",
-          "Single step, step over, step back and run with breakpoints",
-          "Editable registers, flags, memory, stack and variables",
-          "DOS and BIOS interrupts (INT 21h, INT 10h, INT 16h, INT 20h)",
-          "80×25 colour text-mode screen at B800:0000",
-          "Example programs and code templates"
-        ],
         "author": { "@type": "Person", "name": "Sergiu Lefter", "url": "https://github.com/sergiulefter" },
         "sameAs": ["https://github.com/sergiulefter/emu8086-web"]
       }
@@ -77,7 +67,7 @@
         below #root remain available before and after the application mounts.
       -->
       <main class="boot" aria-busy="true">
-        <h1>emu8086-web — Online 8086 Assembler, Emulator &amp; Debugger</h1>
+        <h1>emu8086-web — Online 8086 Emulator &amp; Assembler</h1>
         <p>Loading the emulator…</p>
       </main>
       <noscript>
@@ -88,9 +78,9 @@
       </noscript>
     </div>
     <footer class="app-info" aria-label="About emu8086-web">
-      <p><strong>emu8086-web</strong> is a free online Intel 8086 assembler, emulator and debugger. Run EMU8086-style assembly in your browser on Linux, Windows and macOS.</p>
+      <p>Run 8086 assembly in your browser. <span>Step forward or back one instruction at a time.</span></p>
       <nav aria-label="Project information">
-        <a href="./guide/" target="_blank" rel="noopener">Getting started</a>
+        <a class="guide-link" href="./guide/" target="_blank" rel="noopener">Getting started</a>
         <a href="https://github.com/sergiulefter/emu8086-web" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
     </footer>

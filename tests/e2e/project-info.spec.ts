@@ -5,7 +5,7 @@ test('project information survives mounting and the guide preserves an unsaved p
   await freshApp(page);
   await pasteSource(page, 'org 100h\nmov ax, 42\nret');
   const info = page.getByRole('contentinfo', { name: 'About emu8086-web' });
-  await expect(info).toContainText('free online Intel 8086 assembler, emulator and debugger');
+  await expect(info.locator('p')).toBeVisible();
   await expect(info.getByRole('link', { name: 'GitHub', exact: true })).toBeVisible();
   const [guide] = await Promise.all([
     page.waitForEvent('popup'),
@@ -20,6 +20,19 @@ test('project information survives mounting and the guide preserves an unsaved p
   expect(area!.y + area!.height).toBeLessThanOrEqual(taskbar!.y + 1);
   expect(taskbar!.y + taskbar!.height).toBeLessThanOrEqual(footer!.y + 1);
   await guide.close();
+});
+
+test('a phone keeps the guide and GitHub links in view below the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await freshApp(page);
+  const info = page.getByRole('contentinfo');
+  for (const name of ['Getting started', 'GitHub']) {
+    await expect(info.getByRole('link', { name })).toBeInViewport({ ratio: 1 });
+  }
+  const footer = await info.boundingBox();
+  const taskbar = await page.locator('.taskbar').boundingBox();
+  expect(taskbar!.y + taskbar!.height).toBeLessThanOrEqual(footer!.y + 1);
+  expect(footer!.height).toBeLessThan(90);
 });
 
 test('both guide programs run and the debugger keyboard shortcuts work', async ({ page }) => {
@@ -50,7 +63,7 @@ test('the mobile description and guide are readable without JavaScript', async (
   const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 320, height: 740 } });
   const page = await context.newPage();
   await page.goto('/');
-  await expect(page.getByRole('contentinfo')).toContainText('Linux, Windows and macOS');
+  await expect(page.getByRole('contentinfo').locator('p')).toBeVisible();
   await expect(page.locator('noscript strong')).toBeVisible();
   const [guide] = await Promise.all([
     context.waitForEvent('page'),

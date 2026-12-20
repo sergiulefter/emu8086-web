@@ -84,12 +84,26 @@ function bundledLicenses(): Plugin {
 /** Add attribution to served copies while preserving the upstream documentation on disk. */
 function documentationCredits(): Plugin {
   const dir = join(process.cwd(), 'public/documentation');
-  const pages = readdirSync(dir).filter(name => name.endsWith('.html') && name !== 'index.html' && name !== 'notice.html');
+  const pages = readdirSync(dir).filter(name => name.endsWith('.html') && name !== 'index.html');
+  // Navigation frames and advice specific to the original Windows application.
+  const noindex = new Set([
+    '_documentation_index.html', 'menu.html', 'notice.html', 'start.html', 'start_unframed.html',
+    'register.html', 'requirements.html', 'compatibility.html',
+  ]);
+  const context = '<aside style="font: 14px/1.5 sans-serif; background: #f0f0f0; padding: 8px; margin-bottom: 12px">' +
+    'Original EMU8086 4.08 manual for Windows. ' +
+    '<a href="../guide/#compatibility" target="_top">What works in emu8086-web?</a></aside>';
   const footer = '<footer>Copyright &copy; 2015 by EMU8086.COM. All rights reserved. ' +
     '<a href="http://www.emu8086.com" target="_blank" rel="noopener">www.emu8086.com</a></footer>';
   function creditedPage(name: string) {
-    const html = readFileSync(join(dir, name), 'utf8');
-    if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, footer + '\r\n$&');
+    let html = readFileSync(join(dir, name), 'utf8');
+    if (noindex.has(name)) html = html.replace(/<\/head>/i, '<meta name="robots" content="noindex">\r\n$&');
+    if (name === 'notice.html') return html; // Already contains the copyright and project link.
+    if (/<\/body>/i.test(html)) {
+      // The fixed-height menu frame has room for only its navigation links.
+      if (name !== 'menu.html') html = html.replace(/<body\b[^>]*>/i, '$&' + context);
+      return html.replace(/<\/body>/i, footer + '\r\n$&');
+    }
     // The two original framesets contain no body. Give them the same notice frame as index.html.
     if (!html.includes('<frameset rows="35,*">')) throw new Error(`Unknown documentation layout in ${name}`);
     return html.replace('<frameset rows="35,*">', '<frameset rows="35,*,22">')

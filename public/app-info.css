@@ -23,22 +23,24 @@ body.emulator-page {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 24px;
+  gap: 0 16px;
   border-top: 1px solid #c8c8c8;
-  padding: 6px 12px;
+  padding: 0 12px;
   background: #f0f0f0;
   color: #333;
   font: 13px/1.5 'Segoe UI', Tahoma, 'DejaVu Sans', Arial, sans-serif;
 }
 
-.app-info p { flex: 1 1 580px; margin: 0; }
-.app-info strong { font-weight: 600; }
+.app-info p { margin: 0; }
 .app-info nav { display: flex; flex-wrap: wrap; gap: 4px 16px; }
-.app-info a { display: inline-flex; align-items: center; min-height: 28px; color: #174b8f; text-underline-offset: 2px; }
+.app-info a { display: inline-flex; align-items: center; min-height: 26px; color: #174b8f; text-underline-offset: 2px; }
 .app-info a:hover { color: #002c65; }
 .app-info a:focus-visible { outline: 2px solid #174b8f; outline-offset: 3px; }
 
-@media (max-width: 639px) {
-  .app-info { padding: 8px 12px; font-size: 14px; }
+@media (max-width: 719px) {
+  .app-info { padding: 4px 12px; font-size: 14px; }
+  .app-info p span { display: none; }
+  .app-info nav { flex: 1 0 auto; justify-content: space-between; }
   .app-info a { min-height: 44px; }
+  .app-info .guide-link { font-weight: 600; }
 }

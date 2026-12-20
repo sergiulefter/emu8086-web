@@ -1,90 +1,44 @@
-# emu8086-web — Free Online 8086 Emulator & Assembler
+# emu8086-web — Online 8086 Emulator & Assembler
 
-**emu8086-web** is a free, browser-based Intel 8086 assembler, emulator and debugger inspired by the classic
-**EMU8086** software. You write 8086 assembly, assemble it, and run it one instruction at a time. Along the way
-you can watch the registers, flags, memory, stack and the 80×25 text screen at `B800:0000`. Nothing needs to be
-installed, and everything runs inside your browser tab.
+**[Open the emulator](https://emu8086.sergiulefter.com/)** · [Getting started](https://emu8086.sergiulefter.com/guide/) · [Compatibility](#compatibility)
 
-It was created to make EMU8086-style assembly programming accessible from both Linux and MacOS, without installing Windows
-applications, Wine or a virtual machine.
+Write Intel 8086 assembly, run it one instruction at a time and watch registers, flags and memory change.
+Press **F6** to undo an instruction, including its effects on memory, screen output and keyboard input.
 
-**▶ Open the emulator: https://emu8086.sergiulefter.com/**
+I built this for students who use EMU8086 in class and want to run their programs on Linux or macOS
+without installing Windows software. The emulator is free to use. It runs in your browser tab without
+an account, and the files you open stay on your computer.
 
-[Getting started guide](https://emu8086.sergiulefter.com/guide/) — first programs, debugger controls and compatibility.
+![Debugger after six steps of a program that writes H to video memory](docs/screenshots/02-professor-H-stepped.png)
 
-![emu8086-web running an 8086 program that writes "H" to video memory, after six single steps](docs/screenshots/02-professor-H-stepped.png)
+## Try stepping backward
 
-## Features
+Open the emulator and paste this program into the editor.
 
-- **Intel 8086 CPU emulation:** every 8086 instruction, checked against about 2.9 million tests recorded on real
-  8088 hardware ([verification report](docs/VERIFICATION_REPORT.md))
-- **Assembly code editor:** syntax highlighting, line numbers, find/replace, bookmarks, and errors reported with
-  line and column
-- **EMU8086/MASM-style syntax:** `org 100h`, `0B800h`, `0000_1111b`, `.RADIX`, `'H'`, `DB/DW/DUP`, `EQU`, `PROC/ENDP`,
-  `BYTE PTR` / `b.` / `w.`
-- **Step-by-step execution:** single step (F8), step over, **step back** (exact undo of the previous instruction),
-  run with an adjustable delay, break points, run until
-- **Registers, flags, memory, stack and variables:** all visible and all editable. An extended value viewer shows
-  any value in hex, binary, octal, signed and unsigned decimal, and ASCII.
-- **DOS and BIOS interrupts:**
-  - `.COM` programs that end with `RET` or `INT 21h/4Ch` return to DOS
-  - text output (INT 21h, INT 10h) and keyboard input (INT 16h, INT 21h)
-- **80×25 colour text-mode screen** drawn directly from video memory, with the IBM VGA font
-- **320×200 graphics in 256 colours** (video mode 13h): draw with INT 10h/0Ch or by writing to `A000:0000`
-- **Example programs and code templates** (COM, BIN, boot sector)
-- A classic **desktop-style interface** with movable, resizable windows, modelled on EMU8086 4.08
+```asm
+org 100h
+mov ax, 2
+add ax, 3
+ret
+```
 
-## Supported platforms
+1. Press **F5** to assemble the program and load it into the debugger.
+2. Press **F8** twice. Watch AX change to `0002` and then `0005`.
+3. Press **F6**. AX returns to `0002`, and the debugger highlights the `add` instruction again.
+4. Press **F9** to finish. The final `ret` returns control to DOS.
 
-emu8086-web is designed to run in any current desktop web browser, on **Windows, macOS, Linux or ChromeOS**.
-It has been tested in **Chrome and Firefox on Linux**. It needs JavaScript but no plugins, accounts or downloads. The desktop-style
-window layout is designed for laptop and desktop screens (1366×768 or larger); phones are not a target.
+For more programs, open the **examples** menu or drag an `.asm` file into the editor.
+The emulator's **Load** button accepts raw `.com` and `.bin` files.
 
-## Use cases
+## Debugging
 
-- Practising 8086 assembly for **computer architecture and microprocessor courses**, especially courses that use
-  EMU8086
-- Running EMU8086-style lab programs on **Linux or a Chromebook**, where EMU8086 does not run natively
-- Seeing exactly how each instruction changes registers, flags and memory while debugging step by step
-- Experimenting with direct video memory writes (`B800:0000`), DOS services and BIOS interrupts
-
-## Compatibility with EMU8086
-
-emu8086-web is an independent re-creation of the EMU8086 *workflow* and is not affiliated with EMU8086.
-
-**What works like EMU8086:**
-- COM programs (`org 100h`) load at `0700:0100` with a PSP, exactly as EMU8086 4.08 loads them.
-- A final `RET` returns to DOS with the message *PROGRAM HAS RETURNED CONTROL TO THE OPERATING SYSTEM*.
-- Out-of-range conditional jumps are extended automatically.
-- BIN/boot programs honor `#MEM` memory presets on load, reset and reload.
-- The disassembly, the memory list and the debugger windows follow EMU8086's formats.
-
-**Not supported yet:**
-- EXE-style programs (`.model`, `.data`, `.code`, segments)
-- graphics video modes other than 13h, and text drawn in graphics mode
-- file, disk and mouse services
-- EMU8086's virtual devices
-
-Programs that use any of these get a clear message instead of failing silently.
-[docs/KNOWN_UI_DIFFERENCES.md](docs/KNOWN_UI_DIFFERENCES.md) lists every known difference, and
-[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) lists every supported instruction, directive and interrupt.
-
-## Using it
-
-1. Paste or type your program in the editor. Templates are under **new** and sample programs under **examples**.
-   You can also drag an `.asm` file onto the editor.
-2. Press **emulate** (F5). This assembles the program and loads it into the **emulator** window. The **original
-   source code** window opens too, with the next line to execute highlighted in yellow.
-3. Use **single step** (F8), **step back** (F6) and **run** (F9). Run is a toggle, as in EMU8086. The **step delay**
-   slider slows Run down. The **emulator screen** opens by itself as soon as the program writes to video memory.
-4. Double-click a register or memory byte to open the **extended value viewer**. The bottom buttons open the
-   **screen, source, reset, aux, vars, debug, stack** and **flags** windows.
-5. If the program waits for a key, click the emulator screen and type.
-
-Click a minimised window on the task bar to restore it. **X** closes the window and removes its task bar button.
-The code editor is the one exception. Its **X** minimises it so your code stays accessible. Closing the emulator
-stops execution. Use **windows → show** to reopen a closed window. The **windows** menu also lets you cascade
-or tile windows and reset the layout. The app saves the layout and your current source in browser storage.
+- Set breakpoints, step over a procedure or slow down execution with the step delay.
+- Inspect and edit registers, flags, memory, stack entries and variables. Double-click a register
+  or memory byte to see the same value in different number systems.
+- Compare the highlighted source line with the disassembly. Use the symbol table, listing and
+  debug.exe-style command window to investigate a program.
+- Watch writes to `B800:0000` appear on the 80×25 text screen. In VGA mode 13h, draw pixels
+  at `A000:0000` or with BIOS interrupt `INT 10h`.
 
 | Key | Action | Key | Action |
 |---|---|---|---|
@@ -94,60 +48,30 @@ or tile windows and reset the layout. The app saves the layout and your current 
 | F4 | reload | F7 | show current instruction |
 | F11 | debug log (debug.exe commands) | F1 | EMU8086 documentation (opens /documentation/) |
 
-## FAQ
+Click a minimised window on the task bar to restore it. **X** closes the window and removes its task bar button.
+The code editor is the one exception. Its **X** minimises it so your code stays accessible. Closing the emulator
+stops execution. Use **windows → show** to reopen a closed window. The **windows** menu also lets you cascade
+or tile windows and reset the layout. The app saves the layout and your current source in browser storage.
 
-**What is emu8086-web?**
-A free Intel 8086 assembler, emulator and debugger that runs in a web browser. It is inspired by EMU8086 and
-follows its workflow: write code, press *emulate*, then step through it while watching the CPU state.
+## Compatibility
 
-**Can I run 8086 assembly code online?**
-Yes. Open https://emu8086.sergiulefter.com/, paste your program and press **emulate** (F5), then
-**run** (F9) or **single step** (F8).
+This is an independent implementation inspired by EMU8086 4.08, with no affiliation to the original project.
+It targets coursework programs and emulates selected DOS and BIOS services.
 
-**Does emu8086-web require installation?**
-No. It is a static web page; all assembling and emulation happen in your browser. If you prefer, you can also
-[run it locally](#run-it-locally) with Node.js.
+| Area | Supported | Limits |
+| --- | --- | --- |
+| Programs | DOS COM (`org 100h`), BIN and boot images | No EXE segments or `.model`, `.data`, `.code` programs |
+| Assembler | EMU8086/MASM-style syntax, labels, procedures, macros and `LOCAL` | `INCLUDE` loads only the bundled `emu8086.inc` |
+| DOS and BIOS | Text output, keyboard input and common interrupt services | No file, disk, mouse or virtual device services |
+| Display | Colour text and 320×200 graphics in 256 colours | Mode 13h only for graphics, without text rendering in that mode |
 
-**Does it work on Linux?**
-Yes. It is developed and tested on Linux in Chrome and Firefox. Because it is a standard web page, it is designed
-to work in any modern browser on Windows, macOS and ChromeOS too, but those systems were not part of the test runs.
+The CPU implementation passed all 323 opcode files in the SingleStepTests/8088 suite, which uses
+traces recorded on real hardware. See the [verification report](docs/VERIFICATION_REPORT.md),
+[support matrix](docs/SUPPORT_MATRIX.md) and [known differences](docs/KNOWN_UI_DIFFERENCES.md).
 
-**Is emu8086-web free?**
-Yes, completely free, with no account and no ads.
-
-**Can it run programs written for EMU8086?**
-Most COM-style programs (`org 100h`) for coursework run unchanged. That covers direct writes to `B800:0000`, the
-supported INT 21h / INT 10h / INT 16h services, pixels in video mode 13h, macros, `INCLUDE 'emu8086.inc'`, and
-`RET` or `INT 21h/4Ch` to exit.
-EXE-style programs, text in graphics mode and file I/O are not supported yet
-([full list](docs/KNOWN_UI_DIFFERENCES.md)).
-
-**Can I inspect registers and memory?**
-Yes. The emulator window shows all registers (with high/low bytes), a memory list with physical addresses, and
-the disassembly. You can also open the stack, flags and variables windows. Values can be edited, and
-double-clicking a register opens the extended value viewer.
-
-**Does it support step-by-step debugging?**
-Yes. It supports single step, step over, run with a delay, break points and run until. **Step back** exactly
-undoes the previous instruction, including memory, screen output and keyboard input.
-
-**Can I upload existing assembly files?**
-Yes. Use **open** or drag an `.asm` file onto the editor. The emulator's **Load** button also accepts raw `.com`
-and `.bin` files. Files stay on your computer; nothing is uploaded to a server.
-
-**Is emu8086-web affiliated with the original EMU8086?**
-No. It is an independent implementation. The bundled EMU8086 4.08 documentation and macro library retain
-their original attribution and terms.
-
-**What are its limitations?**
-- It emulates an 8086 with the DOS and BIOS services that coursework typically uses. It is not a full PC.
-- It has no EXE programs, disk or file I/O, or virtual devices. Video mode 13h is the only graphics mode, and it
-  shows pixels but not text. INCLUDE can open only the bundled
-  `emu8086.inc`.
-- Each run stops after 5 million instructions by default (configurable in options), so endless loops can't hang
-  the page.
-
-See [docs/KNOWN_UI_DIFFERENCES.md](docs/KNOWN_UI_DIFFERENCES.md).
+Use a modern desktop browser with JavaScript enabled on Linux, macOS, Windows or ChromeOS.
+The window layout works best with a keyboard and a display of at least 1366×768.
+The [guide](https://emu8086.sergiulefter.com/guide/) also works on phones.
 
 ## Run it locally
 
@@ -168,55 +92,6 @@ npm run build
 npm run preview        # http://localhost:4173
 ```
 
-## Deployment
-
-Provide the corresponding source for the code delivered to users. Cloudflare Workers
-builds link to the build commit in the project repository. For a fork or a manual
-release, set `VITE_SOURCE_URL` to the URL of the matching source tree or archive
-before building. Check **Help → About** and keep the source available for as long
-as the build is served. Review third-party terms before redistributing bundled files.
-
-The official app is hosted on Cloudflare Workers at **https://emu8086.sergiulefter.com/**.
-`wrangler.jsonc` serves `dist/` and attaches the custom domain with managed DNS and HTTPS.
-
-```bash
-npx wrangler login
-npm run deploy:check    # tests, type check, build, SEO validation and deployment dry run
-npm run deploy          # the same checks, then publish to Cloudflare
-```
-
-For automatic deployments, connect `sergiulefter/emu8086-web` under the `emu8086` Worker's
-**Settings → Builds** in Cloudflare:
-
-- Production branch: `main`
-- Root directory: `/`
-- Build command: `npm run build:cloudflare`
-- Deploy command: `npx wrangler deploy`
-- Node.js version: read automatically from `.node-version` (also used by GitHub CI)
-
-Once connected, direct pushes and PR merges into `main` deploy automatically. The build command runs
-tests, type checking, production bundling and SEO validation before publishing; a failed build leaves
-the previous deployment live. GitHub's `.github/workflows/ci.yml` also checks pushes and pull requests,
-without publishing to GitHub Pages.
-
-The hostname change creates a new browser storage origin. Programs saved only in local storage on the
-old GitHub Pages site do not transfer automatically; export them from the old site before it is retired
-and import them into the new site.
-
-Production builds use relative asset paths, so `dist/` works when served from any folder.
-
-The emulator opens directly at `/`. A static information footer outside React's
-`#root` keeps the project description and links available before and after the
-application mounts, including when JavaScript is disabled. The desktop workspace
-fits the remaining height above this footer and its existing taskbar.
-
-`public/guide/index.html` is an original, script-free getting-started guide for
-this implementation. It ships at `/guide/` alongside the emulator and is listed
-in `public/sitemap.xml`. Its text, code examples and CSS can be edited directly;
-it is separate from the EMU8086 reference material in `documentation/`.
-The development and preview servers resolve both static directory indexes the
-same way as Cloudflare hosting.
-
 ## Tests
 
 ```bash
@@ -230,61 +105,14 @@ npm run typecheck
 
 [docs/VERIFICATION_REPORT.md](docs/VERIFICATION_REPORT.md) lists the latest results.
 
-## What is supported
-
-- **CPU:** the complete 8086 instruction set, including undocumented aliases. It passes all 323 opcode files of
-  the SingleStepTests/8088 hardware suite. The four 80186 forms that EMU8086 accepts (`PUSH imm`, `PUSHA`,
-  `POPA`) also work, with a warning.
-- **Assembler:** EMU8086/MASM syntax, including `0B800h`, `0000_1111b`, `'H'`, labels, variables, `DB/DW/DD/DUP`,
-  `EQU`, `PROC/ENDP`, `OFFSET`, `BYTE PTR` / `b.` / `w.` and segment overrides. Out-of-range conditional jumps are
-  extended automatically. Errors report the line and column.
-- **DOS/BIOS:**
-  - `.COM` programs load at `0700:0100` with a real PSP and return through `INT 20h`.
-  - `.BIN` and boot images load as EMU8086 loads them.
-  - Implemented services: INT 21h (01, 02, 06–0C, 25, 2A, 2C, 35, 4C, 00), INT 10h text-mode services, and
-    INT 16h, 20h, 11h, 12h, 15h/86h and 1Ah.
-  - Unsupported services stop with an explicit message.
-- **Debugger:**
-  - single step, step over, exact step back (50 000 steps), run with a delay, break points and run until
-  - registers, memory, disassembly, stack, flags and variables, all editable
-  - symbol table, listing, and a debug.exe-style command window
-
-[docs/SUPPORT_MATRIX.md](docs/SUPPORT_MATRIX.md) has the full support matrix.
-[docs/KNOWN_UI_DIFFERENCES.md](docs/KNOWN_UI_DIFFERENCES.md) covers known limitations and differences from EMU8086.
-
-## Project layout
-
-```
-src/assembler/     lexer, expression/operand parser, multi-pass encoder (source map, diagnostics)
-src/cpu/           8086 interpreter, 1 MiB memory with write journal, disassembler
-src/dos/           IVT/ROM stubs, BIOS data area, PSP, COM/BIN loaders, INT 10h/16h/21h… services
-src/devices/vga/   80x25 colour text mode over RAM at B8000h, CP437, CGA palette
-src/debug/         Machine (atomic step + step back), session scheduler, calculator, debug commands
-src/ui/            React desktop: window manager, menus, editor (CodeMirror 6), emulator windows
-src/examples/      bundled example programs and code templates
-tests/             unit, integration (acceptance T001–T010), e2e (Playwright), conformance
-fixtures/          acceptance test programs, kept byte-for-byte as written
-docs/              architecture, ADRs, UI inventory/evidence, support matrix, verification report
-```
-
 ## Documentation
 
-- [Live emulator](https://emu8086.sergiulefter.com/) and the
-  [GitHub repository](https://github.com/sergiulefter/emu8086-web)
-- [EMU8086 4.08 documentation and tutorials](https://emu8086.sergiulefter.com/documentation/): the original
-  EMU8086 help with attribution on direct links (Copyright (c) 2015 by EMU8086.COM, [www.emu8086.com](http://www.emu8086.com)). F1 opens it.
-- [Architecture overview](docs/ARCHITECTURE.md): how the assembler, CPU, DOS layer, screen and debugger fit together
-- [Architecture decision records](docs/adr/) (ADR-001 to ADR-007): CPU engine, assembler, DOS/PSP, VGA text mode,
-  step back, window manager, VGA graphics mode 13h
-- [Support matrix](docs/SUPPORT_MATRIX.md): instructions, addressing modes, directives and interrupt services
-- [Known differences and limitations](docs/KNOWN_UI_DIFFERENCES.md) compared with EMU8086
-- [Verification report](docs/VERIFICATION_REPORT.md): test results for every acceptance test
-- [UI control inventory](docs/UI_CONTROL_INVENTORY.md) and [UI evidence matrix](docs/UI_EVIDENCE_MATRIX.md): every
-  menu and toolbar control, its documented EMU8086 behaviour, and whether it is implemented
-- [EMU8086 documentation research](docs/research/EMU8086_DOC_RESEARCH.md): the sourced research behind them
+- [Deployment and hosting](docs/DEPLOYMENT.md)
+- [Architecture overview](docs/ARCHITECTURE.md) and [design decisions](docs/adr/)
 - [Example programs](src/examples/index.ts) and [test fixtures](fixtures/)
-- [Search engine setup](docs/SEARCH_ENGINE_SETUP.md) and [AI search discovery](docs/AI_DISCOVERY.md)
-- [Third-party notices](docs/THIRD_PARTY_NOTICES.md): libraries, fonts and test data with their licences
+- [UI controls](docs/UI_CONTROL_INVENTORY.md) and [implementation evidence](docs/UI_EVIDENCE_MATRIX.md)
+- [Original EMU8086 4.08 help and tutorials](https://emu8086.sergiulefter.com/documentation/)
+  (Copyright © 2015 by [EMU8086.COM](http://www.emu8086.com)) and [research notes](docs/research/EMU8086_DOC_RESEARCH.md)
 - [Changelog](CHANGELOG.md)
 
 ## License

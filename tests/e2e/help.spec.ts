@@ -31,10 +31,21 @@ test('documentation pages and images load from /documentation/', async ({ page }
   const res = await page.goto('/documentation/8086_instruction_set.html');
   expect(res?.status()).toBe(200);
   await expect(page.locator('body')).toContainText('MOV');
+  await expect(page.locator('meta[name=robots]')).toHaveCount(0);
+  await expect(page.locator('aside')).toContainText('EMU8086 4.08');
+  const compatibility = page.locator('aside a');
+  await expect(compatibility).toHaveAttribute('href', '../guide/#compatibility');
   const credit = page.locator('footer');
   await expect(credit).toContainText('Copyright © 2015 by EMU8086.COM');
   await expect(credit.getByRole('link')).toHaveAttribute('href', 'http://www.emu8086.com');
   expect((await page.request.get('/documentation/img/array.gif')).headers()['content-type']).toBe('image/gif');
+});
+
+test('legacy Windows requirements point to the current guide without being indexed', async ({ page }) => {
+  await page.goto('/documentation/requirements.html');
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
+  await page.locator('aside a').click();
+  await expect(page.locator('#compatibility')).toBeInViewport();
 });
 
 test('editor menus match EMU8086 4.08', async ({ page }) => {
