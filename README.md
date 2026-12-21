@@ -9,7 +9,7 @@ I built this for students who use EMU8086 in class and want to run their program
 without installing Windows software. The emulator is free to use. It runs in your browser tab without
 an account, and the files you open stay on your computer.
 
-![Debugger after six steps of a program that writes H to video memory](docs/screenshots/02-professor-H-stepped.png)
+![emu8086-web debugger paused at RET with the screen showing “Hello from emu8086-web!” and “2 + 3 = 5”](docs/screenshots/07-hello-debugger.png)
 
 ## Try stepping backward
 
