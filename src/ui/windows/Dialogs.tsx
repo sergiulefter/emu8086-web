@@ -6,6 +6,7 @@ import { MenuPopup } from '../Menu';
 import { store, useStore, type MessageBox } from '../store';
 import * as A from '../actions';
 import { SCREEN_FONTS } from './ScreenWindow';
+import { getLatestReleaseTag } from '../../latestRelease';
 import { APP_VERSION, REPO_URL, SOURCE_URL } from '../../version';
 
 function MsgIcon({ icon }: { icon: MessageBox['icon'] }) {
@@ -248,12 +249,45 @@ export function OptionsDialog() {
 }
 
 // ------------------------------------------------------------ about
+function AboutVersion() {
+  const heading = useRef<HTMLSpanElement>(null);
+  const [tag, setTag] = useState<string | null>(null);
+  useEffect(() => {
+    // Opening Help on a narrow screen can scroll the desktop to the right.
+    heading.current?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    void getLatestReleaseTag().then(setTag);
+  }, []);
+
+  const sameVersion = tag === APP_VERSION || tag === `v${APP_VERSION}`;
+  const release = tag && (
+    <a
+      href={`${REPO_URL}/releases/tag/${encodeURIComponent(tag)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Latest GitHub release and release notes"
+    >{tag}</a>
+  );
+
+  return (
+    <span ref={heading} style={{ overflowWrap: 'anywhere' }}>
+      <b style={{ fontSize: 14 }} data-testid="about-version">emu8086-web {sameVersion ? release : APP_VERSION}</b>
+      {tag && !sameVersion && <> · Latest release {release}</>}
+      {' · '}
+      {tag ? (
+        <a href={`${REPO_URL}/blob/${encodeURIComponent(tag)}/CHANGELOG.md`} target="_blank" rel="noopener noreferrer">Changelog</a>
+      ) : (
+        <a href={`${REPO_URL}/releases`} target="_blank" rel="noopener noreferrer">Releases</a>
+      )}
+    </span>
+  );
+}
+
 export function AboutDialog() {
   return (
     <Window id="about" title="about emu8086-web" icon={<Icons.appTool />} tool resizable={false}>
       <div className="dlg">
         <div className="msg-body" style={{ flexDirection: 'column', gap: 6, overflowY: 'auto' }}>
-          <b style={{ fontSize: 14 }} data-testid="about-version">emu8086-web {APP_VERSION}</b>
+          <AboutVersion />
           <span>Independent browser assembler and emulator modelled on EMU8086 4.08.</span>
           <span>
             Original emu8086-web by <a href="https://sergiulefter.com/" target="_blank" rel="noopener noreferrer">Sergiu Lefter</a>

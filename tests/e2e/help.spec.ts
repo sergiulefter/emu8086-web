@@ -49,6 +49,8 @@ test('legacy Windows requirements point to the current guide without being index
 });
 
 test('editor menus match EMU8086 4.08', async ({ page }) => {
+  await page.route('https://api.github.com/repos/sergiulefter/emu8086-web/releases/latest', route =>
+    route.fulfill({ status: 404, json: { message: 'No release' } }));
   await page.getByRole('menuitem', { name: 'help' }).click();
   await page.getByRole('menuitem', { name: 'check for an update...' }).click();
   await expect(page.getByText('every time the page is loaded it is the latest version')).toBeVisible();

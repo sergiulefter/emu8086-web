@@ -73,6 +73,17 @@ Use a modern desktop browser with JavaScript enabled on Linux, macOS, Windows or
 The window layout works best with a keyboard and a display of at least 1366×768.
 The [guide](https://emu8086.sergiulefter.com/guide/) also works on phones.
 
+## GitHub REST API integration
+
+Open **Help → About** to see the latest published release. If it matches your build, click
+the version number for release notes. Otherwise the latest release appears beside the running
+version. **Changelog** opens the history at that release.
+
+Opening About checks GitHub’s public [latest release endpoint](https://api.github.com/repos/sergiulefter/emu8086-web/releases/latest)
+without credentials. No program text or files are sent. The browser caches the tag for an hour.
+If GitHub is unavailable, rate-limited or has no published release, About keeps the local version
+and a **Releases** link. Failed checks are cached briefly to avoid repeated requests.
+
 ## Run it locally
 
 Requirements: **Node.js 22.12 or newer** and npm. Node 22 LTS was used for testing.
@@ -82,8 +93,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** in Firefox or Chrome. The local version needs no network access after
-`npm install`.
+Open **http://localhost:5173** in Firefox or Chrome. After `npm install`, the emulator works offline.
 
 To serve the optimised build instead:
 
