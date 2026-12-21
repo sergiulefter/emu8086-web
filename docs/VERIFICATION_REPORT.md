@@ -281,3 +281,20 @@ Tested on Windows with Node 22.23.1.
 In Chromium and Firefox, the local production build linked to the source repository and
 `LICENSES.txt` from **Help → About**. The notice included the same source link, the author
 credit and the GPLv3 text. The dialog content fit without scrolling at 1366 × 768.
+
+## Release verification for v3.0.1 — GitHub release links (2026-12-21)
+
+Tested on Windows with Node 22.23.1.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **520 / 520 passed**. The optional hardware-conformance suite was skipped. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=4` | **112 / 112 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+In Chromium and Firefox, the local production build made no GitHub request at startup.
+Opening **Help → About** fetched the published release once and reopening the dialog reused
+the cached result. A simulated matching release linked to its release notes and tagged changelog.
+The browser suite also covered narrow screens, offline use, rate limits, missing releases,
+invalid tags and disabled storage.

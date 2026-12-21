@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.1 — 2026-12-21
+
+- **Help → About** links to the latest GitHub release and its changelog. When the running build
+  differs from the published release, the dialog shows both versions.
+- The release check runs only when you open About. It caches the result for an hour and keeps
+  the local version and a **Releases** link available if GitHub is unreachable or rate-limited.
+- The About dialog fits narrow screens and keeps the release links in view.
+- The [README](README.md) shows the debugger alongside text output. The emulator and guide
+  share new pixel art at `/og.png`. The old `/og-image.png` file has been removed.
+
 ## 3.0.0 — 2026-12-20
 
 - License original project code under [GPLv3 only](LICENSE) with [section 7 terms](ADDITIONAL_TERMS.md)
