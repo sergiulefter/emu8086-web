@@ -298,3 +298,19 @@ Opening **Help → About** fetched the published release once and reopening the 
 the cached result. A simulated matching release linked to its release notes and tagged changelog.
 The browser suite also covered narrow screens, offline use, rate limits, missing releases,
 invalid tags and disabled storage.
+
+## Release verification for v3.1.0 — mouse, text in mode 13h and assembler fixes (2026-12-22)
+
+Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **565 / 565 passed**. The optional hardware-conformance suite was skipped. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=6` | **120 / 120 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+The assembler fixes are covered by executables compiled with EMU8086 4.08 (`fixtures/emu8086/`) and compared byte
+for byte. Mouse coordinates, pictures with text in mode 13h, and the layout, colours and clicks of the ascii codes
+window were compared with EMU8086 4.08 running on the same computer. The remaining differences are listed in
+[known differences](KNOWN_UI_DIFFERENCES.md).

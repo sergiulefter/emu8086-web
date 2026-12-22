@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.1.0 — 2026-12-22
+
+- **Mouse:** programs can use `INT 33h` to reset the mouse, show or hide the pointer, and read its position and
+  buttons, with the coordinates EMU8086 4.08 returns. A run that keeps reading the mouse does not reach the
+  instruction limit.
+- **Text in video mode 13h:** the DOS and BIOS character services draw 8×8 characters into the picture, in the same
+  positions and colours as EMU8086, instead of stopping with a message. The new example **graphics: text and mouse**
+  shows both features. The remaining differences are listed in
+  [known differences](docs/KNOWN_UI_DIFFERENCES.md).
+- **Assembler**, compared byte for byte with EMU8086 4.08 executables:
+  - Expressions accept `%`, `^`, `<<` and `>>`, with the same precedence as in EMU8086 (`1 + 2 << 3` is 24).
+  - `LOOP` and `JCXZ` reach targets outside the short range. As in EMU8086, the longer code changes the flags.
+  - Instruction names work as labels (`wait:`, `loop:`), and `wait` can also name a variable or a procedure.
+  - A colon after a jump target (`jne done:`) and a comma at the end of a `DB` or `DW` list are accepted.
+  - `MOV` accepts `SEG name` as the source for a variable or other memory operand, not only for a register.
+  - `MOV` between AL or AX and a variable uses the short form in the same cases as EMU8086, and then ignores a
+    written size that does not match.
+- **ascii codes window:** hexadecimal numbers are green, and the characters stay in place when the numbers switch.
+  Positions and size match EMU8086 4.08, and the characters are drawn at 8×12 without overlapping. Any mouse button
+  switches the numbers, a double-click counts once, and the window reopens in decimal.
+- **Icons** are redrawn closer to EMU8086's style. The favicon and social preview show the same green `86` chip, and
+  the screenshots are updated.
+- **Original manual:** pages no longer carry an added copyright line and compatibility link. The frame at the bottom
+  of the documentation window still shows the copyright notice.
+- Development uses TypeScript 7.1.2.
+
 ## 3.0.1 — 2026-12-21
 
 - **Help → About** links to the latest GitHub release and its changelog. When the running build
