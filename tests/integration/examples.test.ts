@@ -15,7 +15,8 @@ describe('bundled examples assemble and run to a normal exit', () => {
       for (let i = 0; i < 200_000 && !stop; i++) {
         const o = m.step();
         stop = o.stop;
-        if (o.waiting) {
+        // a program that polls the keyboard never waits, so it gets its next key after a while
+        if (o.waiting || (keys.length > 0 && i % 100_000 === 99_999)) {
           const k = keys.shift();
           if (k === undefined) throw new Error('example waits for more input than provided');
           m.env.pushKey(k.charCodeAt(0), 0);

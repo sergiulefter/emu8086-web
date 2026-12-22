@@ -67,6 +67,9 @@ export interface Cell {
 }
 
 export class TextScreen {
+  /** Whether a teletype tab writes spaces or only moves the cursor. */
+  protected readonly tabPaints: boolean = true;
+
   constructor(readonly mem: Memory) {}
 
   get columns(): number {
@@ -102,7 +105,7 @@ export class TextScreen {
     for (let r = 0; r < this.rows; r++) {
       let s = '';
       for (let c = 0; c < this.columns; c++) {
-        const ch = this.mem.read8(this.cellAddress(r, c, page));
+        const ch = this.getCell(r, c, page).char;
         s += ch === 0 ? ' ' : CP437[ch];
       }
       lines.push(s.replace(/\s+$/, ''));
@@ -201,7 +204,7 @@ export class TextScreen {
       case 9: {
         const next = (Math.floor(col / 8) + 1) * 8;
         while (col < next && col < cols) {
-          this.putChar(row, col, 0x20, page, attr);
+          if (this.tabPaints) this.putChar(row, col, 0x20, page, attr);
           col++;
         }
         break;
@@ -215,11 +218,15 @@ export class TextScreen {
       row++;
     }
     if (row >= rows) {
-      const a = this.mem.read8(this.cellAddress(rows - 1, cols - 1, page) + 1);
-      this.scroll(true, 1, a || 0x07, 0, 0, rows - 1, cols - 1, page);
+      this.scroll(true, 1, this.blankAttr(page), 0, 0, rows - 1, cols - 1, page);
       row = rows - 1;
     }
     this.setCursor(row, col, page);
+  }
+
+  /** Attribute of the line teletype output scrolls in: that of the bottom right cell. */
+  protected blankAttr(page: number): number {
+    return this.mem.read8(this.cellAddress(this.rows - 1, this.columns - 1, page) + 1) || 0x07;
   }
 
   putChar(row: number, col: number, ch: number, page = this.activePage, attr?: number): void {

@@ -42,6 +42,8 @@ function bundledLicenses(): Plugin {
       '',
       'The fonts in fonts/ are The Ultimate Oldschool PC Font Pack by VileR (int10h.org), licensed under',
       'CC BY-SA 4.0 (see fonts/LICENSE-oldschool-pc-fonts.txt). The fonts are distributed unmodified.',
+      'The application bundle also includes the 8x8 character bitmaps of Bm437_IBM_EGA_8x8 from the same pack,',
+      'converted to a table (src/devices/vga/font8x8.ts), under the same licence.',
       '',
       'documentation/ contains the original EMU8086 4.08 documentation with attribution on the served pages.',
       'Copyright (c) 2015 by EMU8086.COM All rights reserved. Portions Copyright 1997-2010 Barry Allyn.',

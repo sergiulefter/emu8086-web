@@ -1,10 +1,10 @@
 /* GPL-3.0-only — see ADDITIONAL_TERMS.md */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Window } from './Window';
 import { Icons } from '../icons';
 import { store, useStore } from '../store';
 import { CP437, PALETTE, VIDEO_BASE } from '../../devices/vga/textmode';
-import { GRAPHICS_HEIGHT, GRAPHICS_WIDTH, clearGraphics, isMode13, renderMode13 } from '../../devices/vga/mode13';
+import { GRAPHICS_HEIGHT, GRAPHICS_WIDTH, isMode13, renderMode13 } from '../../devices/vga/mode13';
 import { KEYBOARD_CAPACITY } from '../../dos/environment';
 
 export const SCREEN_FONTS = [
@@ -160,6 +160,12 @@ export function ScreenWindow() {
   const cursorVisible = !graphics && m.program !== null && (shapeStart & 0x20) === 0 && cur.row < rows && cur.col < cols;
   const kb = m.env.keyboardCount();
 
+  /** Reports the pointer to INT 33h, relative to the picture (which is smaller than the window's black area). */
+  const trackMouse = (e: ReactPointerEvent, buttons = e.buttons) => {
+    const r = canvas.current?.getBoundingClientRect();
+    if (r && r.width > 0 && r.height > 0) m.env.mouse.move((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, buttons);
+  };
+
   return (
     <Window id="screen" title={screenTitle(cols, rows, graphics)} icon={<Icons.appScreen />} minW={300} minH={180}>
       <div
@@ -175,6 +181,16 @@ export function ScreenWindow() {
           e.stopPropagation();
           if (!m.env.pushKey(k[0], k[1])) return;
           store.session.notifyInput();
+        }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId); // keep following a drag that leaves the window
+          trackMouse(e);
+        }}
+        onPointerMove={(e) => trackMouse(e)}
+        onPointerUp={(e) => trackMouse(e)}
+        onPointerCancel={(e) => trackMouse(e, 0)}
+        onContextMenu={(e) => {
+          if (m.env.mouse.reads > 0) e.preventDefault(); // the right button belongs to a program that uses the mouse
         }}
       >
         <canvas
@@ -203,8 +219,7 @@ export function ScreenWindow() {
         <button
           className="btn3d"
           onClick={() => {
-            if (graphics) clearGraphics(m.mem);
-            else m.env.screen.clearPage();
+            m.env.screen.clearPage();
             store.session.revision++;
             store.emit();
           }}
@@ -216,7 +231,7 @@ export function ScreenWindow() {
           className="btn3d"
           disabled={graphics}
           onClick={() => store.updateSettings({ screenFont: (s.settings.screenFont + 1) % SCREEN_FONTS.length })}
-          title={graphics ? 'fonts apply to the text modes; video mode 13h shows pixels' : `change font (current: ${font.label})`}
+          title={graphics ? 'fonts apply to the text modes; video mode 13h has its own 8x8 characters' : `change font (current: ${font.label})`}
         >
           change font
         </button>

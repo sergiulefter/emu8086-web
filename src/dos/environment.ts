@@ -15,13 +15,15 @@
  *
  * All service state that must survive Step Back lives in emulated RAM
  * (video mode, cursor, pixels, keyboard buffer) or in `ServiceState`, which
- * the debugger snapshots per instruction.
+ * the debugger snapshots per instruction. The mouse position is a host event and is not undone.
  */
 import { AX, BP, BX, CF, CPU, CS, CX, DI, DS, DX, ES, IF, SI, SP, SS, ZF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
 import type { MemoryPreset } from '../assembler/types';
 import { BDA, TextScreen } from '../devices/vga/textmode';
 import { MODE_13H, getPixel, isMode13, putPixel, setMode13 } from '../devices/vga/mode13';
+import { GraphicsTextScreen } from '../devices/vga/mode13text';
+import { MOUSE_BUTTONS, Mouse } from '../devices/mouse';
 
 export const COM_LOAD_SEGMENT = 0x0700;
 export const BIN_LOAD_SEGMENT = 0x0100;
@@ -83,7 +85,9 @@ export interface Clock {
 }
 
 export class DosEnvironment {
-  readonly screen: TextScreen;
+  private readonly textScreen: TextScreen;
+  private readonly graphicsText: GraphicsTextScreen;
+  readonly mouse: Mouse;
   state: ServiceState = { lineInput: null, flushed: false };
   /** Set by the last service call; consumed by the machine after each step. */
   pending: ServiceResult | null = null;
@@ -92,8 +96,15 @@ export class DosEnvironment {
   clock: Clock = { now: () => new Date() };
 
   constructor(readonly mem: Memory, readonly cpu: CPU) {
-    this.screen = new TextScreen(mem);
+    this.textScreen = new TextScreen(mem);
+    this.graphicsText = new GraphicsTextScreen(mem);
+    this.mouse = new Mouse(mem);
     cpu.hook = (c, vector, stubIp) => this.service(c, vector, stubIp);
+  }
+
+  /** The character cells of the current video mode: text memory, or cells painted into the mode 13h picture. */
+  get screen(): TextScreen {
+    return isMode13(this.mem) ? this.graphicsText : this.textScreen;
   }
 
   // ------------------------------------------------------------- setup
@@ -102,6 +113,7 @@ export class DosEnvironment {
     this.mem.clear();
     this.state = { lineInput: null, flushed: false };
     this.pending = null;
+    this.mouse.reset();
     const stub = (offset: number, vector: number) => {
       this.mem.load(ROM_BASE + offset, [0xff, 0xff, 0xcd, vector, 0xcf]);
     };
@@ -271,17 +283,6 @@ export class DosEnvironment {
     this.stop('unsupported', `${what} is not supported by emu8086-web. Execution stopped (no fake result was produced).`);
   }
 
-  /**
-   * Guards the services that draw or read characters. In video mode 13h they would have to paint
-   * glyphs as pixels, which is not implemented, so they stop instead of writing to text memory
-   * that is not on screen. Returns false after stopping.
-   */
-  private textMode(service: string): boolean {
-    if (!isMode13(this.mem)) return true;
-    this.unsupported(`${service} in video mode 13h (text in graphics mode)`);
-    return false;
-  }
-
   private service(c: CPU, vector: number, stubIp: number): void {
     this.pending = null;
     const ah = c.regs[AX] >> 8;
@@ -290,6 +291,7 @@ export class DosEnvironment {
       case 0x21: this.int21(c, ah, stubIp); return;
       case 0x10: this.int10(c, ah); return;
       case 0x16: this.int16(c, ah, stubIp); return;
+      case 0x33: this.int33(c); return;
       case 0x19: this.stop('reboot', 'program requested reboot. the emulator halted.'); return;
       case 0x11: c.regs[AX] = this.mem.read16(0x40, 0x10); return;
       case 0x12: c.regs[AX] = this.mem.read16(0x40, 0x13); return;
@@ -355,6 +357,28 @@ export class DosEnvironment {
     }
   }
 
+  /** Mouse services. The function number is all of AX. */
+  private int33(c: CPU): void {
+    const r = c.regs;
+    switch (r[AX]) {
+      case 0x0000: // reset: a mouse is present. As in EMU8086 the position is kept.
+        r[AX] = 0xffff;
+        r[BX] = MOUSE_BUTTONS;
+        return;
+      case 0x0001: // show / hide the pointer: as in EMU8086 the browser's own pointer is always visible
+      case 0x0002:
+        return;
+      case 0x0003:
+        this.mouse.reads++;
+        r[BX] = this.mouse.buttons;
+        r[CX] = this.mouse.x;
+        r[DX] = this.mouse.y;
+        return;
+      default:
+        this.unsupported(`INT 33h function ${hex2(r[AX] >> 8)}${hex2(r[AX])}h`);
+    }
+  }
+
   private int10(c: CPU, ah: number): void {
     const s = this.screen;
     const r = c.regs;
@@ -389,11 +413,9 @@ export class DosEnvironment {
       case 0x05: this.mem.write8(BDA + 0x62, al & 7); return;
       case 0x06:
       case 0x07:
-        if (!this.textMode(`INT 10h function ${hex2(ah)}h (scroll)`)) return;
         s.scroll(ah === 0x06, al, bh, r[CX] >> 8, r[CX] & 0xff, dh, dl);
         return;
       case 0x08: {
-        if (!this.textMode('INT 10h function 08h (read character)')) return;
         const cur = s.getCursor(bh & 7);
         const cell = s.getCell(cur.row, cur.col, bh & 7);
         r[AX] = (cell.attr << 8) | cell.char;
@@ -401,7 +423,6 @@ export class DosEnvironment {
       }
       case 0x09:
       case 0x0a: {
-        if (!this.textMode(`INT 10h function ${hex2(ah)}h (write character)`)) return;
         const cur = s.getCursor(bh & 7);
         let row = cur.row;
         let col = cur.col;
@@ -423,7 +444,6 @@ export class DosEnvironment {
         else c.set8(0, getPixel(this.mem, r[CX], r[DX]));
         return;
       case 0x0e:
-        if (!this.textMode('INT 10h function 0Eh (teletype output)')) return;
         s.teletype(al);
         return;
       case 0x0f:
@@ -435,7 +455,6 @@ export class DosEnvironment {
         this.unsupported(`INT 10h function 10h/${hex2(al)}h`);
         return;
       case 0x13: {
-        if (!this.textMode('INT 10h function 13h (write string)')) return;
         const updateCursor = (al & 1) !== 0;
         const withAttr = (al & 2) !== 0;
         const page = bh & 7;
@@ -470,7 +489,6 @@ export class DosEnvironment {
       case 0x01:
       case 0x07:
       case 0x08: {
-        if (ah === 0x01 && !this.textMode('INT 21h function 01h (input with echo)')) return;
         const key = this.popKey();
         if (key === null) { this.wait(c, stubIp); return; }
         const ch = key & 0xff;
@@ -479,7 +497,6 @@ export class DosEnvironment {
         return;
       }
       case 0x02: {
-        if (!this.textMode('INT 21h function 02h (write character)')) return;
         const ch = r[DX] & 0xff;
         s.teletype(ch);
         c.set8(0, ch);
@@ -497,14 +514,12 @@ export class DosEnvironment {
             this.setReturnFlag(ZF, false);
           }
         } else {
-          if (!this.textMode('INT 21h function 06h (write character)')) return;
           s.teletype(dl);
           c.set8(0, dl);
         }
         return;
       }
       case 0x09: {
-        if (!this.textMode('INT 21h function 09h (write string)')) return;
         let off = r[DX];
         for (let n = 0; ; n++) {
           if (n > 2000) {
@@ -520,7 +535,6 @@ export class DosEnvironment {
         return;
       }
       case 0x0a:
-        if (!this.textMode('INT 21h function 0Ah (buffered input)')) return;
         this.bufferedInput(c, stubIp);
         return;
       case 0x0b: c.set8(0, this.peekKey() === null ? 0x00 : 0xff); return;

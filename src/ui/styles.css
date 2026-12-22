@@ -379,6 +379,7 @@ input.sunken:read-only { background: #fff; }
   overflow: hidden;
   outline: none;
   position: relative;
+  touch-action: none; /* a drag draws in programs that use the mouse */
 }
 .screen-wrap canvas { image-rendering: pixelated; display: block; }
 .screen-wrap:focus-visible { box-shadow: inset 0 0 0 1px #3b8eea; }

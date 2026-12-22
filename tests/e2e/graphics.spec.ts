@@ -105,10 +105,42 @@ test('video mode 13h: bytes written to A000h appear in the default 256-colour pa
   await expect(screen.locator('.ttext')).toHaveText('emulator screen (40x25 chars)(320x200 pixels)');
 });
 
-test('video mode 13h: text output stops with an explicit message', async ({ page }) => {
-  await pasteSource(page, 'org 100h\nmov ax, 13h\nint 10h\nmov ah, 0Eh\nmov al, 41h\nint 10h\nret');
+test('video mode 13h: characters are painted into the picture', async ({ page }) => {
+  await pasteSource(page, 'org 100h\nmov ax, 13h\nint 10h\nmov ah, 09h\nmov al, 0DBh\nmov bx, 0Eh\nmov cx, 1\nint 10h\nmov ah, 0\nint 16h\nret');
   await page.getByRole('button', { name: 'emulate', exact: true }).click();
   await page.getByRole('button', { name: 'run', exact: true }).click();
-  await expect(page.locator('[data-win=message]')).toContainText('INT 10h function 0Eh (teletype output) in video mode 13h');
-  await expect(page.locator('[data-win=message]')).toContainText('is not supported by emu8086-web');
+  await expect(page.locator('[data-win=screen] .screen-hint')).toContainText('waiting for a key');
+  expect(await canvasPixel(page, 7, 7)).toEqual([0xff, 0xff, 0x55]); // a full block in yellow, 8x8 pixels
+  expect(await canvasPixel(page, 8, 7)).toEqual([0, 0, 0]);
+  expect(await canvasPixel(page, 7, 8)).toEqual([0, 0, 0]);
+});
+
+test('mouse: the example draws where the left button is held, until a key is pressed', async ({ page }) => {
+  await pasteSource(page, example('mouse.asm'));
+  await page.getByRole('button', { name: 'emulate', exact: true }).click();
+  // The limit counts from the last mouse read, so a low one does not stop a program that polls the mouse.
+  await page.evaluate(() => (window as unknown as { __studio: { updateSettings(s: object): void } }).__studio.updateSettings({ instructionLimit: 1000 }));
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  const canvas = page.locator('[data-win=screen] canvas');
+  await expect(canvas).toHaveAttribute('data-video-mode', '13h');
+  const box = (await canvas.boundingBox())!;
+  const at = (x: number, y: number) => page.mouse.move(box.x + x + 0.5, box.y + y + 0.5);
+  const yellow = [0xff, 0xff, 0x55];
+
+  await at(40, 60); // no button: nothing is drawn
+  await at(100, 120);
+  await page.mouse.down();
+  await expect.poll(() => canvasPixel(page, 100, 120)).toEqual(yellow);
+  await at(319, 199);
+  await expect.poll(() => canvasPixel(page, 319, 199)).toEqual(yellow);
+  await page.mouse.move(box.x - 60, box.y + 90.5); // dragged out of the picture: the nearest edge
+  await expect.poll(() => canvasPixel(page, 0, 90)).toEqual(yellow);
+  await page.mouse.up();
+  await at(200, 100);
+  expect(await canvasPixel(page, 40, 60)).toEqual([0, 0, 0]);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await canvasPixel(page, 200, 100)).toEqual([0, 0, 0]);
+
+  await page.keyboard.press('Space'); // the click on the screen gave it the keyboard
+  await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL');
 });

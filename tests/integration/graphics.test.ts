@@ -113,25 +113,6 @@ describe('video mode 13h', () => {
     expect(m.mem.read8(GRAPHICS_BASE)).toBe(0);
   });
 
-  it.each([
-    ['mov ah, 0Eh\nmov al, 41h\nint 10h', /INT 10h function 0Eh \(teletype output\) in video mode 13h/],
-    ['mov ah, 09h\nmov al, 41h\nmov bx, 7\nmov cx, 1\nint 10h', /INT 10h function 09h \(write character\) in video mode 13h/],
-    ['mov ax, 0600h\nmov bh, 7\nmov cx, 0\nmov dx, 184Fh\nint 10h', /INT 10h function 06h \(scroll\) in video mode 13h/],
-    ['mov ah, 02h\nmov dl, 41h\nint 21h', /INT 21h function 02h \(write character\) in video mode 13h/],
-    ['mov ah, 09h\nmov dx, offset msg\nint 21h', /INT 21h function 09h \(write string\) in video mode 13h/],
-    ['mov ah, 01h\nint 21h', /INT 21h function 01h \(input with echo\) in video mode 13h/],
-  ])('text output in mode 13h stops instead of writing to hidden text memory: %s', (code, message) => {
-    const m = load(`org 100h\nmov ax, 13h\nint 10h\n${code}\nret\nmsg db 'hi$'`);
-    m.env.pushKey(0x41, 0x1e);
-    const textBefore = m.mem.bytes.slice(0xb8000, 0xc0000);
-    const stop = run(m);
-    expect(stop?.reason).toBe('unsupported');
-    expect(stop?.message).toMatch(message);
-    expect(stop?.message).toMatch(/is not supported by emu8086-web/);
-    expect(m.mem.bytes.slice(0xb8000, 0xc0000)).toEqual(textBefore);
-    expect(m.env.keyboardCount()).toBe(1);
-  });
-
   it('cursor and keyboard services still work in mode 13h', () => {
     const m = load('org 100h\nmov ax, 13h\nint 10h\nmov ah, 02h\nmov bh, 0\nmov dx, 0305h\nint 10h\nmov ah, 03h\nint 10h\nmov ah, 00h\nint 16h\nret');
     expect(run(m)).toBeNull();

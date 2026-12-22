@@ -5,7 +5,8 @@
  * Like the text mode, the picture lives in emulated RAM and nowhere else: one byte per pixel at
  * A000:0000, row by row, so the pixel at (x, y) is the byte at offset `y * 320 + x`. The screen
  * window and INT 10h/0Ch/0Dh read and write the same bytes the CPU writes, and Step Back reverses
- * them like any other memory write (docs/adr/ADR-007-vga-mode-13h.md).
+ * them like any other memory write (docs/adr/ADR-007-vga-mode-13h.md). Characters are painted into
+ * the picture by mode13text.ts.
  *
  * The behaviour follows a real VGA. It is covered by tests/integration/graphics.test.ts and
  * tests/e2e/graphics.spec.ts and was verified visually (docs/VERIFICATION_REPORT.md, v2.1.0).

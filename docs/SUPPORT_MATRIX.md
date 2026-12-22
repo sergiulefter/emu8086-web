@@ -82,6 +82,7 @@ Raw `.bin` files do not carry presets; importing/exporting external `.binf` side
 | INT 20h | terminate | |
 | INT 10h | 00h (text modes 0–3, 7; graphics mode 13h), 01h, 02h, 03h, 05h, 06h, 07h, 08h, 09h, 0Ah, 0Ch, 0Dh, 0Eh, 0Fh, 13h, 1003h | other graphics modes → explicit stop; see "Video mode 13h" below |
 | INT 16h | 00h, 01h, 02h, 10h, 11h | wait / peek with ZF in the returned flags |
+| INT 33h | 0000h, 0001h, 0002h, 0003h | mouse, see "Mouse" below; other functions → explicit stop |
 | INT 11h, INT 12h | equipment word, 640 KB | |
 | INT 15h | 86h wait | Run pauses for CX:DX µs |
 | INT 1Ah | 00h tick count | host clock |
@@ -101,9 +102,26 @@ Supported and verified (automated tests and a visual check). It follows real VGA
 | Direct writes to `A000:0000`, one byte per pixel at `y × 320 + x` | supported: the screen is drawn from this memory |
 | `INT 10h/0Ch` put pixel, `0Dh` get pixel (AL colour, CX column, DX row) | supported in mode 13h; no range check, as on a VGA BIOS; explicit stop in a text mode |
 | Colours | the default VGA palette; the DAC ports `3C8h`/`3C9h` are not emulated |
-| Text in graphics mode: `INT 10h` 06h–0Ah, 0Eh, 13h; `INT 21h` 01h, 02h, 06h (output), 09h, 0Ah | explicit stop |
+| Text in graphics mode: `INT 10h` 08h–0Ah, 0Eh, 13h; `INT 21h` 01h, 02h, 06h (output), 09h, 0Ah | supported: 40×25 cells of 8×8 pixels painted into the picture. `09h` and `13h` take the character colour from the low four bits of the attribute and the background from the high four; the others draw in colour 7 on 0 |
+| Scrolling: `INT 10h` 06h/07h, and output past the last row | supported as on a VGA BIOS: moves the pixels, and `BH` is the fill colour |
 | `INT 10h` 01h, 02h, 03h, 05h, 0Fh, `INT 16h`, `INT 21h` 07h/08h | supported |
 | Step back, reset, **clear screen** | supported |
+
+## Mouse (INT 33h)
+The return values and coordinates were compared with EMU8086 4.08.
+
+| Function (AX) | Behaviour |
+|---|---|
+| `0` reset | AX = FFFFh (mouse present), BX = 2 buttons; the position is kept |
+| `1` show, `2` hide pointer | accepted; the browser's pointer is always visible, as in EMU8086 |
+| `3` read | BX bit 0 = left button, bit 1 = right button; CX = column, DX = row |
+| any other | explicit stop |
+
+DX is always 0–199. CX is 0–639 in 80-column text, 0–319 in 40-column text and twice the pixel column (0–638) in
+mode 13h, so divide it by 2 there. Outside the picture the position stays at the nearest edge.
+
+Each time a program reads the mouse, the instruction limit of a Run starts again, so a loop that polls the mouse
+keeps running.
 
 ## Port I/O
 `IN` returns 0 and `OUT` is ignored. Both are logged in the debug window ("no device attached").

@@ -43,9 +43,8 @@ explicit message. Nothing is faked.
   FPU instructions.
 - INCLUDE can open only the bundled `emu8086.inc`: a browser has no folders, so your own include files are reported
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
-- Graphics video modes other than 13h, text drawn in graphics mode (the character services of INT 10h and
-  INT 21h stop while the mode is 13h), the VGA palette ports, mouse (INT 33h), disk and file services
-  (INT 13h, INT 21h 39h–57h), printer (INT 17h, INT 21h/05h).
+- Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
+  printer (INT 17h, INT 21h/05h).
 - Virtual devices, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
@@ -73,10 +72,21 @@ explicit message. Nothing is faked.
   window shrinks to fit the picture when the mode changes to 13h. Back in a text mode it returns to the size it had
   before, where EMU8086 returns to its own text size; the saved layout keeps the text size. See
   [ADR-007](adr/ADR-007-vga-mode-13h.md).
+- Text in video mode 13h has the same positions and colours as in EMU8086, with these differences:
+  - the characters are IBM's 8×8 VGA set; EMU8086's differ from it by a few pixels in 97 of the 256 characters;
+  - output past the last row, and `INT 10h` 06h/07h, scroll the picture as a VGA BIOS does. EMU8086 leaves the
+    picture as it is and prints over the last row;
+  - `INT 10h/08h` recognises the character in the picture, where EMU8086 always returns 0;
+  - when `INT 10h/09h` or `0Ah` repeats a character past the right edge, it continues on the next row. EMU8086
+    continues one pixel line lower.
+- After a character in the last column the cursor is already on the next row. EMU8086 reports column 80 (or 40)
+  until the next character is printed. The text lands in the same place, except that a character in the bottom right
+  corner scrolls the screen at once.
+- INT 33h function 0 returns 2 mouse buttons in BX, where EMU8086 returns the number of buttons Windows reports.
 - In video mode 13h the **change font** button is greyed out, no cursor is drawn, and **clear screen** sets every
   pixel to colour 0.
-- Step Back does not undo external events: keys typed, *clear screen*, or edits made in the register, memory,
-  flags and variables windows. History holds 50 000 steps.
-- Each Run is limited to 5 000 000 instructions by default (configurable in options, or unlimited). EMU8086 has no
-  such limit; the limit keeps runaway loops from running indefinitely.
+- Step Back does not undo external events: keys typed, mouse movement, *clear screen*, or edits made in the register,
+  memory, flags and variables windows. History holds 50 000 steps.
+- Each Run is limited to 5 000 000 instructions by default, counted from the last time the program read the mouse
+  (configurable in options, or unlimited). EMU8086 has no such limit; the limit keeps runaway loops from running indefinitely.
 - Window positions are not pixel-identical to EMU8086. Default sizes are chosen for 1366×768 and 1440×900.

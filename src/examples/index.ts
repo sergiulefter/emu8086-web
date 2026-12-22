@@ -433,6 +433,52 @@ next_square:
     ret
 `,
   },
+  {
+    name: 'graphics: text and mouse',
+    fileName: 'mouse.asm',
+    input: ' ',
+    source: `; graphics: hold the left mouse button and move over the screen to draw.
+; characters printed in video mode 13h become part of the picture (40x25 characters of 8x8 pixels).
+org 100h
+
+    mov ax, 0013h       ; AH = 00h set video mode, AL = 13h
+    int 10h
+
+    mov dx, offset help ; print the instructions
+    mov ah, 09h
+    int 21h
+
+    mov ax, 0           ; reset the mouse
+    int 33h
+    cmp ax, 0           ; no mouse?
+    je exit
+
+next:
+    mov ah, 01h         ; has a key been pressed?
+    int 16h
+    jnz key
+
+    mov ax, 3           ; read the mouse: BX = buttons, CX = column * 2, DX = row
+    int 33h
+    test bx, 1          ; is the left button down?
+    jz next
+    shr cx, 1           ; columns are counted 0 to 639, the picture has 320
+    mov ah, 0Ch         ; put pixel
+    mov al, 14          ; yellow
+    int 10h
+    jmp next
+
+key:
+    mov ah, 00h         ; take the key out of the buffer
+    int 16h
+exit:
+    mov ax, 0003h       ; back to the 80x25 text mode
+    int 10h
+    ret
+
+help db 'left button draws, any key exits$'
+`,
+  },
 ];
 
 export const TEMPLATES = {

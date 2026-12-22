@@ -5,7 +5,9 @@
  * Run is cooperative: with step delay 0 the machine executes time-boxed
  * batches (≈12 ms) between frames, so infinite loops never freeze the page;
  * with a delay it executes one instruction per tick like EMU8086's
- * auto-stepping Run toggle. Every Run is bounded by an instruction limit.
+ * auto-stepping Run toggle. Every Run is bounded by an instruction limit,
+ * counted from the last time the program read the mouse: a loop that polls
+ * the mouse is waiting for the user, not stuck.
  */
 import { AX, BP, BX, CX, DI, DX, SI, SP } from '../cpu/cpu';
 import { physical } from '../cpu/memory';
@@ -46,6 +48,8 @@ export class EmulatorSession {
   instructionLimit = 5_000_000;
   /** Instructions executed by the current Run. */
   runCount = 0;
+  /** `runCount` when the program last read the mouse; the limit counts from here. */
+  private limitStart = 0;
   /** Register values before the last user action, to highlight changes. */
   previous: Record<RegisterName, number> | null = null;
   previousFlags = 0;
@@ -161,6 +165,7 @@ export class EmulatorSession {
     this.remember();
     this.running = true;
     this.runCount = 0;
+    this.limitStart = 0;
     this.changed();
     this.tick();
   }
@@ -196,9 +201,10 @@ export class EmulatorSession {
     this.handle = null;
     if (!this.running) return;
     const m = this.machine;
-    const limit = this.instructionLimit > 0 ? this.instructionLimit - this.runCount : Infinity;
+    const limit = this.instructionLimit > 0 ? this.instructionLimit - (this.runCount - this.limitStart) : Infinity;
     const batch = this.stepDelay > 0 ? 1 : Math.min(limit, 2_000_000);
     const deadline = this.scheduler.now() + 12;
+    const mouseReads = m.env.mouse.reads;
     let executed = 0;
     let outcome: ReturnType<Machine['run']> | null = null;
     // Untimed batches check the run-until target per instruction.
@@ -230,6 +236,7 @@ export class EmulatorSession {
       executed = outcome.count;
     }
     this.runCount += executed;
+    if (m.env.mouse.reads !== mouseReads) this.limitStart = this.runCount;
     if (outcome?.stop) {
       this.running = false;
       this.emit({ kind: 'stop', stop: outcome.stop });
@@ -242,7 +249,7 @@ export class EmulatorSession {
       this.changed();
       return;
     }
-    if (this.instructionLimit > 0 && this.runCount >= this.instructionLimit) {
+    if (this.instructionLimit > 0 && this.runCount - this.limitStart >= this.instructionLimit) {
       this.running = false;
       this.emit({ kind: 'limit', count: this.runCount });
       this.changed();
