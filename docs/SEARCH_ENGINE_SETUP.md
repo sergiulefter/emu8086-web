@@ -6,9 +6,8 @@ and links. The [robots file](../public/robots.txt) allows crawling and points to
 
 ## Original manual
 
-The Vite plugin in [vite.config.ts](../vite.config.ts) adds a link to current compatibility
-information on individual manual pages. It adds a `noindex` meta tag to menu and notice frames,
-duplicate entry points, Windows setup instructions, licensing and legacy compatibility advice.
+The Vite plugin in [vite.config.ts](../vite.config.ts) adds a `noindex` meta tag to menu and
+notice frames, duplicate entry points, Windows setup instructions, licensing and legacy compatibility advice.
 These pages remain accessible from Help. Keep them crawlable so search engines can see the tag.
 Instruction references and tutorials remain eligible for indexing.
 

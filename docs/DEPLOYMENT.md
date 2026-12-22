@@ -14,9 +14,8 @@ Use `npm run preview` to inspect the result locally.
 - `/` opens the emulator. The footer lives outside the React root so the guide and source
   links remain available while the application loads and when JavaScript is disabled.
 - `/guide/` serves the standalone guide from `public/guide/index.html`.
-- `/documentation/` serves the original EMU8086 manual. Vite adds attribution, links to
-  current compatibility information and [selective indexing rules](SEARCH_ENGINE_SETUP.md)
-  to the served copies. The original files stay unchanged.
+- `/documentation/` serves the original EMU8086 manual. Vite adds a copyright notice frame
+  and [selective indexing rules](SEARCH_ENGINE_SETUP.md) to the served copies. The original files stay unchanged.
 
 The build uses relative asset paths. The development and preview servers support the same
 directory indexes as production.

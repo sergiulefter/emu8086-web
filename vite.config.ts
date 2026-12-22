@@ -45,7 +45,7 @@ function bundledLicenses(): Plugin {
       'The application bundle also includes the 8x8 character bitmaps of Bm437_IBM_EGA_8x8 from the same pack,',
       'converted to a table (src/devices/vga/font8x8.ts), under the same licence.',
       '',
-      'documentation/ contains the original EMU8086 4.08 documentation with attribution on the served pages.',
+      'documentation/ contains the original EMU8086 4.08 documentation with a notice frame.',
       'Copyright (c) 2015 by EMU8086.COM All rights reserved. Portions Copyright 1997-2010 Barry Allyn.',
       'The emu8086 ReadMe allows reproducing it with this copyright notice and a link to http://www.emu8086.com.',
       '',
@@ -83,8 +83,11 @@ function bundledLicenses(): Plugin {
   };
 }
 
-/** Add attribution to served copies while preserving the upstream documentation on disk. */
-function documentationCredits(): Plugin {
+/**
+ * Serves the EMU8086 manual as stored, with two exceptions that preserve the upstream files on disk: pages that
+ * search engines should skip get a `noindex` tag, and the two original framesets get index.html's notice frame.
+ */
+function documentationPages(): Plugin {
   const dir = join(process.cwd(), 'public/documentation');
   const pages = readdirSync(dir).filter(name => name.endsWith('.html') && name !== 'index.html');
   // Navigation frames and advice specific to the original Windows application.
@@ -92,27 +95,20 @@ function documentationCredits(): Plugin {
     '_documentation_index.html', 'menu.html', 'notice.html', 'start.html', 'start_unframed.html',
     'register.html', 'requirements.html', 'compatibility.html',
   ]);
-  const context = '<aside style="font: 14px/1.5 sans-serif; background: #f0f0f0; padding: 8px; margin-bottom: 12px">' +
-    'Original EMU8086 4.08 manual for Windows. ' +
-    '<a href="../guide/#compatibility" target="_top">What works in emu8086-web?</a></aside>';
-  const footer = '<footer>Copyright &copy; 2015 by EMU8086.COM. All rights reserved. ' +
-    '<a href="http://www.emu8086.com" target="_blank" rel="noopener">www.emu8086.com</a></footer>';
-  function creditedPage(name: string) {
-    let html = readFileSync(join(dir, name), 'utf8');
+  /** The served page, or null when it is the stored file. */
+  function changedPage(name: string): string | null {
+    const original = readFileSync(join(dir, name), 'utf8');
+    let html = original;
     if (noindex.has(name)) html = html.replace(/<\/head>/i, '<meta name="robots" content="noindex">\r\n$&');
-    if (name === 'notice.html') return html; // Already contains the copyright and project link.
-    if (/<\/body>/i.test(html)) {
-      // The fixed-height menu frame has room for only its navigation links.
-      if (name !== 'menu.html') html = html.replace(/<body\b[^>]*>/i, '$&' + context);
-      return html.replace(/<\/body>/i, footer + '\r\n$&');
+    if (/<frameset\b/i.test(html)) {
+      if (!html.includes('<frameset rows="35,*">')) throw new Error(`Unknown documentation layout in ${name}`);
+      html = html.replace('<frameset rows="35,*">', '<frameset rows="35,*,22">')
+        .replace('</frameset>', '<frame name="notice" src="notice.html" scrolling="NO" noresize>\r\n</frameset>');
     }
-    // The two original framesets contain no body. Give them the same notice frame as index.html.
-    if (!html.includes('<frameset rows="35,*">')) throw new Error(`Unknown documentation layout in ${name}`);
-    return html.replace('<frameset rows="35,*">', '<frameset rows="35,*,22">')
-      .replace('</frameset>', '<frame name="notice" src="notice.html" scrolling="NO" noresize>\r\n</frameset>');
+    return html === original ? null : html;
   }
   return {
-    name: 'documentation-credits',
+    name: 'documentation-pages',
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0];
@@ -120,11 +116,14 @@ function documentationCredits(): Plugin {
         const name = match && `${match[1]}.html`;
         if (!name || !pages.includes(name)) return next();
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end(creditedPage(name));
+        res.end(changedPage(name) ?? readFileSync(join(dir, name)));
       });
     },
     generateBundle() {
-      for (const name of pages) this.emitFile({ type: 'asset', fileName: `documentation/${name}`, source: creditedPage(name) });
+      for (const name of pages) {
+        const source = changedPage(name);
+        if (source !== null) this.emitFile({ type: 'asset', fileName: `documentation/${name}`, source });
+      }
     },
   };
 }
@@ -171,7 +170,7 @@ export default defineConfig(({ command }) => ({
   // Production builds use relative URLs so the same dist/ works at any path,
   // e.g. Cloudflare static hosting or `npm run preview`.
   base: command === 'build' ? './' : '/',
-  plugins: [react(), bundledLicenses(), documentationCredits(), staticPageIndexes()],
+  plugins: [react(), bundledLicenses(), documentationPages(), staticPageIndexes()],
   server: { port: 5173, strictPort: false },
   build: { chunkSizeWarningLimit: 1200 },
   test: {

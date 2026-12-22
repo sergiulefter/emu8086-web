@@ -81,14 +81,11 @@ if (existsSync(guidePath)) {
   }
 }
 check(readFileSync(join(dist, 'sitemap.xml'), 'utf8').includes(`${SITE}guide/`), 'guide missing from sitemap');
-// Vite adds context and indexing rules to the served copies of the original manual.
+// Vite adds indexing rules to the served copies of the original manual.
 for (const name of ['menu', 'notice', 'requirements', 'compatibility', '8086_instruction_set', 'asm_tutorial_01']) {
   const manual = readFileSync(join(dist, 'documentation', name + '.html'), 'utf8');
   const reference = name === '8086_instruction_set' || name === 'asm_tutorial_01';
   check(manual.includes('content="noindex"') === !reference, 'Unexpected indexing policy for ' + name);
-  if (name !== 'menu' && name !== 'notice') {
-    check(manual.includes('../guide/#compatibility'), 'Missing guide link in ' + name);
-  }
 }
 
 // the og:image must be the file we ship

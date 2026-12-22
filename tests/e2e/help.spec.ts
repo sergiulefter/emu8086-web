@@ -32,20 +32,24 @@ test('documentation pages and images load from /documentation/', async ({ page }
   expect(res?.status()).toBe(200);
   await expect(page.locator('body')).toContainText('MOV');
   await expect(page.locator('meta[name=robots]')).toHaveCount(0);
-  await expect(page.locator('aside')).toContainText('EMU8086 4.08');
-  const compatibility = page.locator('aside a');
-  await expect(compatibility).toHaveAttribute('href', '../guide/#compatibility');
-  const credit = page.locator('footer');
-  await expect(credit).toContainText('Copyright © 2015 by EMU8086.COM');
-  await expect(credit.getByRole('link')).toHaveAttribute('href', 'http://www.emu8086.com');
+  // the page is the original one; the copyright and the emu8086.com link are in the frame below it
+  await expect(page.locator('aside, footer')).toHaveCount(0);
   expect((await page.request.get('/documentation/img/array.gif')).headers()['content-type']).toBe('image/gif');
 });
 
-test('legacy Windows requirements point to the current guide without being indexed', async ({ page }) => {
+test('the documentation window shows the copyright notice below the page', async ({ page }) => {
+  // index.html and the two framesets of the original manual
+  for (const path of ['', 'start.html', '_documentation_index.html']) {
+    await page.goto(`/documentation/${path}`);
+    const notice = page.frameLocator('frame[name=notice]');
+    await expect(notice.locator('body')).toContainText('Copyright © 2015 by EMU8086.COM');
+    await expect(notice.getByRole('link', { name: 'www.emu8086.com' })).toHaveAttribute('href', 'http://www.emu8086.com');
+  }
+});
+
+test('legacy Windows requirements are not indexed', async ({ page }) => {
   await page.goto('/documentation/requirements.html');
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', 'noindex');
-  await page.locator('aside a').click();
-  await expect(page.locator('#compatibility')).toBeInViewport();
 });
 
 test('editor menus match EMU8086 4.08', async ({ page }) => {

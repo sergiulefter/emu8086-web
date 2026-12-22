@@ -41,8 +41,8 @@ The installation's root `ReadMe.txt`, under COPYRIGHTS, permits reproducing, upl
 translating reference information if the use includes the copyright notice and a hyperlink to
 [EMU8086.COM](http://www.emu8086.com). The documentation files match the installation apart from the
 added notice frame in `index.html` and the new `notice.html` that displays the notice and link.
-When serving or building the site, Vite adds the copyright notice and link to standalone articles
-and a notice frame to the two other framesets, so direct links also carry the attribution.
+When serving or building the site, Vite adds the same notice frame to the two other framesets. A manual page
+opened directly, outside the frames, is the original file and shows no notice of its own.
 `tests/unit/documentation.test.ts` checks the original files by SHA-256.
 
 **EMU8086 4.08 macro library** (`src/assembler/includes/emu8086.inc`, bundled for `INCLUDE 'emu8086.inc'`):
