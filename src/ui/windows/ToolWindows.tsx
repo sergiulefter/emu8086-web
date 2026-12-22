@@ -273,7 +273,7 @@ export function FlagsWindow() {
   const c = s.session.machine.cpu;
   const prev = s.session.previousFlags;
   return (
-    <Window id="flags" title="flags" icon={<Icons.appTool />} tool resizable={false}>
+    <Window id="flags" title="flags" icon={<Icons.appFlags />} tool resizable={false}>
       <div className="dlg" data-testid="flags">
         <div className="flags-grid">
           {FLAG_INFO.map(([name, mask, tip]) => (
@@ -322,7 +322,7 @@ export function LexFlagsWindow() {
     df ? 'backward dir (DF=1)' : 'forward dir (DF=0)',
   ];
   return (
-    <Window id="lexflags" title="lexical flag analyser" icon={<Icons.appTool />}>
+    <Window id="lexflags" title="lexical flag analyser" icon={<Icons.appLexFlags />}>
       <pre className="debug-log sunken" style={{ margin: 4 }}>{lines.join('\n')}</pre>
     </Window>
   );
@@ -345,7 +345,7 @@ export function StackWindow() {
     );
   }
   return (
-    <Window id="stack" title="stack" icon={<Icons.appTool />} minW={170}>
+    <Window id="stack" title="stack" icon={<Icons.appStack />} minW={170}>
       <div className="list sunken" style={{ margin: 4 }} data-testid="stack">{rows}</div>
     </Window>
   );
@@ -395,7 +395,7 @@ export function VarsWindow() {
   };
 
   return (
-    <Window id="vars" title="variables" icon={<Icons.appTool />} minW={300}>
+    <Window id="vars" title="variables" icon={<Icons.appVars />} minW={300}>
       <div className="dlg" style={{ padding: 6, gap: 6 }}>
         {current && (
           <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -567,7 +567,7 @@ export function MemoryWindow() {
     );
   }
   return (
-    <Window id="memory" title="Random Access Memory" icon={<Icons.appTool />}>
+    <Window id="memory" title="Random Access Memory" icon={<Icons.appMemory />}>
       <div className="dlg" style={{ padding: 6, gap: 6 }}>
         <form
           className="row"

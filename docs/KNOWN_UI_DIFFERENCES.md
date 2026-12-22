@@ -21,7 +21,8 @@ explicit message. Nothing is faked.
 - **Examples**: the example set is original (hello, add/subtract, sum, compare, bases, palindrome, simple i/o, video
   memory, graphics). EMU8086's own examples are proprietary and are not bundled. The traffic lights, LED and stepper motor
   examples are omitted because they need virtual devices.
-- **Icons and artwork** are original drawings in the same spirit. EMU8086 icons are not copied.
+- **Icons and artwork** are original drawings that keep EMU8086's motifs, colours and pixel style. EMU8086 icons are
+  not copied: for example, the chip icons say `86`.
 - **Options dialog** offers step delay, instruction limit per run, auto-show screen, screen font and window layout.
   It does not offer EMU8086's editor colour and font customisation.
 - **Help**: F1, the help button and help → documentation and tutorials open EMU8086 4.08's own HTML

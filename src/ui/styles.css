@@ -85,6 +85,7 @@ button, input, select, textarea { font-family: var(--ui-font); font-size: 12px; 
   cursor: default;
 }
 .taskbar .task span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.taskbar .task svg { flex: 0 0 auto; }
 .taskbar .task:hover { background: #dadada; }
 .taskbar .task:first-child { flex: 0 0 auto; }
 .taskbar .task.active { background: #d4d4d4; border-color: #bdbdbd; }
@@ -226,7 +227,7 @@ button, input, select, textarea { font-family: var(--ui-font); font-size: 12px; 
   gap: 1px;
   position: relative;
 }
-.tool .ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+.tool .ico { width: 24px; height: 22px; display: flex; align-items: center; justify-content: center; }
 .tool .lbl { font-size: 12px; line-height: 14px; white-space: nowrap; }
 .tool:hover:not(:disabled) { background: var(--menu-hover); border-color: var(--menu-hover-border); }
 .tool:active:not(:disabled) { background: #b6dcf7; }
@@ -321,6 +322,7 @@ input.sunken:read-only { background: #fff; }
 }
 .emu-toolbar .btn3d.big:active:not(:disabled), .emu-toolbar .btn3d.big.pressed { padding: 3px 1px 0 3px; }
 .emu-toolbar .btn3d.big .ico { height: 18px; display: flex; align-items: center; }
+.emu-toolbar .btn3d.big:disabled .ico { filter: grayscale(1) opacity(0.5) drop-shadow(1px 1px #fff); } /* embossed grey */
 .emu-toolbar .btn3d.big.pressed.run { outline: 1px dotted #000; outline-offset: -5px; }
 .delay { display: flex; flex-direction: column; margin-left: 6px; gap: 0; min-width: 120px; }
 .delay input[type=range] { width: 120px; margin: 0; accent-color: #555; }

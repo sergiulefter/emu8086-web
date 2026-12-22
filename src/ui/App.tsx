@@ -19,6 +19,15 @@ const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   emulator: () => <Icons.appEmulator />,
   screen: () => <Icons.appScreen />,
   source: () => <Icons.appSource />,
+  flags: () => <Icons.appFlags />,
+  lexflags: () => <Icons.appLexFlags />,
+  stack: () => <Icons.appStack />,
+  vars: () => <Icons.appVars />,
+  memory: () => <Icons.appMemory />,
+  calculator: () => <Icons.appCalculator />,
+  convertor: () => <Icons.appConvertor />,
+  ascii: () => <Icons.appAscii />,
+  debug: () => <Icons.appDebug />,
 };
 
 /** EMU8086 hotkeys (function keys are captured so the browser does not reload/help/fullscreen). */

@@ -1,169 +1,233 @@
 /* GPL-3.0-only — see ADDITIONAL_TERMS.md */
-/** Original SVG icons drawn for emu8086-web in a late-90s toolbar style. */
-import type { JSX } from 'react';
+/**
+ * SVG icons drawn for emu8086-web in the manner of EMU8086's 16-colour bitmaps: black one-pixel outlines,
+ * flat colours and hard edges. They keep its motifs and colours (a green, red or yellow chip for the editor,
+ * emulator and source windows), but the drawings are our own, not traced or copied.
+ *
+ * Toolbar icons use an 18x18 grid and window icons a 16x16 grid, both shown at that size, so one unit is one
+ * pixel. Outlines sit on half units to fill whole pixels.
+ */
+import type { JSX, ReactNode } from 'react';
 
 type P = { size?: number };
-const S = ({ size = 24, children, vb = '0 0 24 24' }: { size?: number; children: React.ReactNode; vb?: string }) => (
+const S = ({ size, children, vb }: { size: number; children: ReactNode; vb: string }) => (
   <svg width={size} height={size} viewBox={vb} aria-hidden="true" focusable="false">{children}</svg>
 );
 
+/** Toolbar icon. */
+const Tool = ({ size = 18, children }: { size?: number; children: ReactNode }) => (
+  <svg width={size} height={size} viewBox="0 0 18 18" shapeRendering="crispEdges" aria-hidden="true" focusable="false">{children}</svg>
+);
+
+/** Window and taskbar icon. */
+const Win = ({ children }: { children: ReactNode }) => (
+  <svg width={16} height={16} viewBox="0 0 16 16" shapeRendering="crispEdges" aria-hidden="true" focusable="false">{children}</svg>
+);
+
+/** The 8086 as a chip: four pins on each side and "86" on the die. Fills a 16x16 grid. */
+const Chip = ({ fill }: { fill: string }) => (
+  <>
+    <path d="M3 0h1v16H3zM6 0h1v16H6zM9 0h1v16H9zM12 0h1v16h-1zM0 3h16v1H0zM0 6h16v1H0zM0 9h16v1H0zM0 12h16v1H0z" fill="#000" />
+    <rect x="2" y="2" width="12" height="12" fill="#000" />
+    <rect x="3" y="3" width="10" height="10" fill={fill} />
+    <path d="M4 5h3v6H4zM9 5h3v1H9zM9 6h1v5H9zM10 7h2v1h-2zM11 8h1v3h-1zM10 10h1v1h-1z" fill="#000" />
+    <path d="M5 6h1v1H5zM5 8h1v2H5z" fill={fill} />
+  </>
+);
+
+/** Diagonal bands from the bottom left (first colour) to the top right (last). */
+const Bands = ({ colors }: { colors: string[] }) => (
+  <>
+    <rect width="16" height="16" fill={colors[colors.length - 1]} />
+    {colors.slice(0, -1).reverse().map((c, i) => {
+      const d = 32 - ((i + 1) * 32) / colors.length; // distance from the corner covered by this and earlier colours
+      return <path key={c} d={`M0 16V${16 - d}L${d} 16z`} fill={c} />;
+    })}
+  </>
+);
+const GREY = ['#f0f0f0', '#d0d0d0', '#b0b0b0', '#909090', '#707070', '#505050', '#303030', '#101010'];
+
+const LetterF = ({ border }: { border: string }) => (
+  <>
+    <rect width="16" height="16" fill={border} />
+    <rect x="1" y="2" width="14" height="12" fill="#ff0" />
+    <path d="M5 4h7v2H7v2h4v2H7v3H5z" fill="#000" />
+  </>
+);
+
+/** Open folder with an arrow: "open" and "Load". */
+const Folder = () => (
+  <>
+    <path d="M1.5 15.5v-11h4l1 2h6v3" fill="#ffff9c" stroke="#000" />
+    <path d="M1.5 15.5l3-6h12l-3 6z" fill="#808000" stroke="#000" />
+    <path d="M9 3h1v1H9zM10 2h3v1h-3zM13 3h1v1h-1zM12 4h5v1h-5zM13 5h3v1h-3zM14 6h1v1h-1z" fill="#000" />
+  </>
+);
+
 export const Icons: Record<string, (p: P) => JSX.Element> = {
-  new: ({ size }) => (
-    <S size={size}>
-      <path d="M5 2.5h9.5l4.5 4.5v14.5H5z" fill="#fff" stroke="#555" />
-      <path d="M14.5 2.5V7H19" fill="#e8e8e8" stroke="#555" />
-    </S>
+  new: () => (
+    <Tool>
+      <path d="M3.5 1.5h7l4 4v11h-11z" fill="#fff" stroke="#000" />
+      <path d="M10.5 1.5v4h4" fill="none" stroke="#000" />
+    </Tool>
   ),
-  open: ({ size }) => (
-    <S size={size}>
-      <path d="M2.5 6.5h6l2 2h9v11h-17z" fill="#e7b44c" stroke="#8a6214" />
-      <path d="M4.5 11.5h17l-3 8h-16z" fill="#f6d27c" stroke="#8a6214" />
-      <path d="M13 3.5c3 0 5 1.5 5.5 4" fill="none" stroke="#2a64c8" strokeWidth="1.5" />
-      <path d="M17 6.5l1.6 1.8 1.4-2.2" fill="none" stroke="#2a64c8" strokeWidth="1.5" />
-    </S>
+  open: () => <Tool><Folder /></Tool>,
+  examples: () => (
+    <svg width={18} height={18} viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+      <path d="M9 .8l2.5 5.4 5.9.7-4.4 4 1.2 5.8L9 13.8l-5.2 2.9L5 10.9l-4.4-4 5.9-.7z" fill="#f7c52b" stroke="#8a5a00" strokeLinejoin="round" />
+      <path d="M9 2.6v6.6L6.9 6.8zM2.3 7.4l4.4.2L9 9.2zM5 15.1l.9-4L9 9.2z" fill="#fff0a0" />
+      <path d="M15.7 7.4L9 9.2l3 1.5zM13 15.1L9 9.2v3.6z" fill="#d18e0c" />
+    </svg>
   ),
-  examples: ({ size }) => (
-    <S size={size}>
-      <path d="M12 2.5l2.8 6 6.5.6-4.9 4.3 1.5 6.4L12 16.4l-5.9 3.4 1.5-6.4-4.9-4.3 6.5-.6z" fill="#f2b632" stroke="#9a6a00" strokeLinejoin="round" />
-      <path d="M12 5.5l1.8 4 4.2.4" fill="none" stroke="#ffe48a" />
-    </S>
+  save: () => (
+    <Tool>
+      <path d="M1.5 1.5h15v15h-14l-1-1z" fill="#808000" stroke="#000" />
+      <path d="M4 2h10v7H4z" fill="#fff" />
+      <path d="M4 9h10v1H4zM3 2h1v7H3zM14 2h1v7h-1zM5 11h8v5H5z" fill="#000" />
+      <path d="M10 12h2v4h-2z" fill="#fff" />
+    </Tool>
   ),
-  save: ({ size }) => (
-    <S size={size}>
-      <path d="M3.5 3.5h15l2 2v15h-17z" fill="#3b4a6b" stroke="#1d2436" />
-      <rect x="6.5" y="3.5" width="10" height="6.5" fill="#e9eef7" stroke="#1d2436" />
-      <rect x="13" y="4.5" width="2" height="4" fill="#3b4a6b" />
-      <rect x="6" y="13" width="12" height="7" fill="#d0d6e2" stroke="#1d2436" />
-    </S>
+  compile: () => (
+    <Tool>
+      <path d="M1.5 9.5h15v7h-15z" fill="#fff" stroke="#000" />
+      {[3, 5, 7, 9, 11, 13].map((x) => <path key={x} d={`M${x} 11h1v1h-1zM${x} 14h1v1h-1z`} fill="#000" />)}
+      {[1, 7, 13].map((x) => <path key={x} d={`M${x + 1} 1h1v4h-1zM${x - 1} 5h5v1h-5zM${x} 6h3v1h-3zM${x + 1} 7h1v1h-1z`} fill="#000080" />)}
+    </Tool>
   ),
-  compile: ({ size }) => (
-    <S size={size}>
-      <rect x="5.5" y="5.5" width="13" height="13" fill="#2f5d9e" stroke="#13284a" />
-      {[8, 11, 14, 17].map((v) => (
-        <g key={v} stroke="#555">
-          <line x1={v - 0.5} y1="2" x2={v - 0.5} y2="5.5" />
-          <line x1={v - 0.5} y1="18.5" x2={v - 0.5} y2="22" />
-          <line x1="2" y1={v - 0.5} x2="5.5" y2={v - 0.5} />
-          <line x1="18.5" y1={v - 0.5} x2="22" y2={v - 0.5} />
-        </g>
-      ))}
-      <text x="12" y="14.6" fontSize="6.5" fontFamily="monospace" fill="#fff" textAnchor="middle" fontWeight="bold">86</text>
-    </S>
+  emulate: () => (
+    <Tool>
+      <path d="M4 2v14l11-7z" fill="#0f0" />
+      <path d="M4 2h1v14H4z" fill="#808080" />
+      <path d="M4.5 2.5L15 9" fill="none" stroke="#808080" />
+      <path d="M4.5 16L15 9.5" fill="none" stroke="#c0c0c0" />
+    </Tool>
   ),
-  emulate: ({ size }) => (
-    <S size={size}>
-      <path d="M7 4.5l12 7.5-12 7.5z" fill="#2fb34a" stroke="#156b26" strokeLinejoin="round" />
-      <path d="M8.5 7.5l6.5 4" stroke="#9be8a9" />
-    </S>
+  calculator: () => (
+    <Tool>
+      <path d="M2 4h16v12H2z" fill="#000060" />
+      <path d="M0 2h17v13H0z" fill="#008080" />
+      <path d="M0 2h17v1H0zM0 2h1v13H0z" fill="#0ff" />
+      <path d="M2 4h13v4H2z" fill="#000" />
+      <path d="M3 5h12v3H3z" fill="#fff" />
+      <path d="M11 6h1v1h-1zM13 6h1v1h-1z" fill="#000" />
+      {[3, 5, 7, 9, 11, 13].map((x) => <path key={x} d={`M${x} 10h1v1h-1zM${x} 12h1v1h-1z`} fill="#fff" />)}
+    </Tool>
   ),
-  calculator: ({ size }) => (
-    <S size={size}>
-      <rect x="4.5" y="2.5" width="15" height="19" rx="1.5" fill="#4c5a66" stroke="#222" />
-      <rect x="6.5" y="4.5" width="11" height="4.5" fill="#9fd8c9" stroke="#222" />
-      {[0, 1, 2].map((r) => [0, 1, 2].map((c) => (
-        <rect key={`${r}${c}`} x={6.5 + c * 4} y={11 + r * 3.3} width="2.8" height="2.2" fill={c === 2 && r === 2 ? '#e36a3b' : '#e8e8e8'} />
+  convertor: () => (
+    <Tool>
+      <path d="M4 3h13v15H4z" fill="#808080" />
+      <path d="M2.5 1.5h12v15h-12z" fill="#00d8f0" stroke="#0040c0" />
+      <path d="M4 3h9v4H4z" fill="#000" />
+      <path d="M5 4h1v2H5zM7 4h2v1H7zM7 5h1v1H7zM10 4h2v1h-2zM11 5h1v1h-1z" fill="#0f0" />
+      {[4, 7, 10].map((x) => [8, 11, 14].map((y) => (
+        <path key={`${x} ${y}`} d={`M${x} ${y}h2v2h-2z`} fill={(x + y) % 2 ? '#0060ff' : '#fff'} />
       )))}
-    </S>
+    </Tool>
   ),
-  convertor: ({ size }) => (
-    <S size={size}>
-      <ellipse cx="12" cy="6" rx="7.5" ry="3" fill="#7fc6d3" stroke="#245e6a" />
-      <path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6" fill="#4ea3b4" stroke="#245e6a" />
-      <text x="12" y="16.5" fontSize="6.5" fontFamily="monospace" fill="#fff" textAnchor="middle" fontWeight="bold">0F</text>
-    </S>
+  options: () => (
+    <Tool>
+      <path d="M5 6l3-1 9 9v2l-1 1h-2l-9-9z" fill="#000" />
+      <path d="M7 7l8.5 8.5" stroke="#fff" strokeWidth="2" />
+      <path d="M1 2h2v2h2V1h2v6H3V6H1z" fill="#000" />
+      <path d="M2.5 15.5l9-9" stroke="#000" strokeWidth="4" />
+      <path d="M2.5 15.5l9-9" stroke="#a00000" strokeWidth="1.5" />
+      <path d="M8.5 2.5l2-1h3l4 5-2 2-2-1-1 1-2.5-3z" fill="#808000" stroke="#000" />
+    </Tool>
   ),
-  options: ({ size }) => (
-    <S size={size}>
-      <path d="M5 19l9-9" stroke="#7a4b22" strokeWidth="3" strokeLinecap="round" />
-      <path d="M13 4.5l4 4-2.5 2.5-4-4z" fill="#8a8f96" stroke="#3b3f45" />
-      <path d="M19 19l-8.5-8.5" stroke="#8a8f96" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="6.5" cy="6.5" r="3.6" fill="none" stroke="#3b3f45" strokeWidth="2.2" />
-      <path d="M5 5l3 3" stroke="#f0f0f0" strokeWidth="2.4" />
-    </S>
+  help: () => (
+    <Tool>
+      <path d="M5 1h8v1h1v1h1v5h-1v1h-1v1h-1v2H7V8h1V7h1V6h1V5H9v2H3V3h1V2h1z" fill="#000" />
+      <path d="M5 2h8v1h1v4h-1v1h-1v1h-1v2H8V9h1V8h1V7h1V4H7v2H4V3h1z" fill="#ff0" />
+      <path d="M7 13h5v4H7z" fill="#000" />
+      <path d="M8 14h3v2H8z" fill="#ff0" />
+    </Tool>
   ),
-  help: ({ size }) => (
-    <S size={size}>
-      <circle cx="12" cy="12" r="9" fill="#ffe17a" stroke="#a37b00" />
-      <path d="M9.2 9.3c0-1.8 1.3-2.9 2.9-2.9 1.7 0 2.9 1.1 2.9 2.6 0 2.4-2.9 2.4-2.9 4.8" fill="none" stroke="#5a3e00" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="12.1" cy="17" r="1.25" fill="#5a3e00" />
-    </S>
+  about: () => <Tool><g transform="translate(1 1)"><Chip fill="#0f0" /></g></Tool>,
+  load: () => <Tool><Folder /></Tool>,
+  reload: () => (
+    <Tool>
+      <path d="M2 5h3v8h8V8h-2V5h5v11H2z" fill="#00f" />
+      <path d="M6 6.5L11.5 1v11z" fill="#00f" />
+    </Tool>
   ),
-  about: ({ size }) => (
-    <S size={size}>
-      <rect x="3.5" y="4.5" width="17" height="15" fill="#fff" stroke="#3b4a6b" />
-      <rect x="3.5" y="4.5" width="17" height="3.5" fill="#3b4a6b" />
-      <circle cx="12" cy="13.5" r="3.6" fill="#2a64c8" />
-      <rect x="11.3" y="12.6" width="1.4" height="3" fill="#fff" />
-      <rect x="11.3" y="10.9" width="1.4" height="1.2" fill="#fff" />
-    </S>
+  stepBack: () => (
+    <Tool>
+      <path d="M11 1v16L3 9z" fill="#f00" />
+      <path d="M9 5v8L5 9z" fill="#ff0" />
+      <path d="M13 2h2v14h-2z" fill="#f00" />
+    </Tool>
   ),
-  load: ({ size = 18 }) => (
-    <S size={size}>
-      <path d="M2.5 7.5h6l2 2h9v10h-17z" fill="#e7b44c" stroke="#8a6214" />
-      <path d="M4.5 12h17l-3 7.5h-16z" fill="#f6d27c" stroke="#8a6214" />
-    </S>
+  singleStep: () => (
+    <Tool>
+      <path d="M3 2h2v14H3z" fill="#008080" />
+      <path d="M7 1v16l8-8z" fill="#008080" />
+      <path d="M9 5v8l4-4z" fill="#0f0" />
+    </Tool>
   ),
-  reload: ({ size = 18 }) => (
-    <S size={size}>
-      <path d="M18 12a6 6 0 1 1-2.2-4.6" fill="none" stroke="#1f5fc8" strokeWidth="2.6" />
-      <path d="M13.5 3.8l4.6 3.3-4.2 3.4z" fill="#1f5fc8" />
-    </S>
+  run: () => (
+    <Tool>
+      <path d="M8 1h2l8 8-8 8H8l8-8z" fill="#008080" />
+      <path d="M2 1v16l8-8z" fill="#008080" />
+      <path d="M4 5v8l4-4z" fill="#0f0" />
+    </Tool>
   ),
-  stepBack: ({ size = 18 }) => (
-    <S size={size}>
-      <path d="M17 5v14l-9-7z" fill="#d6402b" stroke="#7d1709" strokeLinejoin="round" />
-      <rect x="4.5" y="5" width="2.6" height="14" fill="#d6402b" stroke="#7d1709" />
-    </S>
-  ),
-  singleStep: ({ size = 18 }) => (
-    <S size={size}>
-      <rect x="5" y="5" width="2.6" height="14" fill="#2fb34a" stroke="#156b26" />
-      <path d="M9.5 5v14l9-7z" fill="#2fb34a" stroke="#156b26" strokeLinejoin="round" />
-    </S>
-  ),
-  run: ({ size = 18 }) => (
-    <S size={size}>
-      <path d="M4 5l8 7-8 7z" fill="#2fb34a" stroke="#156b26" strokeLinejoin="round" />
-      <path d="M12 5l8 7-8 7z" fill="#2fb34a" stroke="#156b26" strokeLinejoin="round" />
-    </S>
-  ),
-  // 16px window icons
-  appEditor: () => (
-    <S size={16} vb="0 0 16 16">
-      <rect x="2.5" y="2.5" width="11" height="11" fill="#1d8f3a" stroke="#0c4a1b" />
-      <path d="M5 6h6M5 8h6M5 10h4" stroke="#bff3c9" />
-    </S>
-  ),
-  appEmulator: () => (
-    <S size={16} vb="0 0 16 16">
-      <rect x="2.5" y="2.5" width="11" height="11" rx="1" fill="#c62828" stroke="#6d0f0f" />
-      <rect x="5" y="5" width="6" height="6" fill="#f3b0a8" />
-    </S>
-  ),
+
+  appEditor: () => <Win><Chip fill="#0f0" /></Win>,
+  appEmulator: () => <Win><Chip fill="#f00" /></Win>,
+  appSource: () => <Win><Chip fill="#ff0" /></Win>,
   appScreen: () => (
-    <S size={16} vb="0 0 16 16">
-      <rect x="1.5" y="2.5" width="13" height="10" fill="#e47b1c" stroke="#7a3a00" />
-      <text x="8" y="10.4" fontSize="6" fontFamily="monospace" fill="#fff" textAnchor="middle" fontWeight="bold">SCR</text>
-    </S>
-  ),
-  appSource: () => (
-    <S size={16} vb="0 0 16 16">
-      <path d="M3.5 1.5h6l3 3v10h-9z" fill="#fff" stroke="#666" />
-      <path d="M5 7h6M5 9h6M5 11h4" stroke="#2a64c8" />
-    </S>
+    <Win>
+      {['#ff0', '#ffd800', '#ffb000', '#ff8000', '#ff2000', '#ff8000', '#ffb000', '#ffd800'].map((c, i) => (
+        <rect key={i} y={i * 2} width="16" height="2" fill={c} />
+      ))}
+      <path d="M1 4h4v1H1zM1 5h1v3H1zM1 8h4v1H1zM4 9h1v3H4zM1 11h3v1H1zM6 4h4v1H6zM6 5h1v7H6zM7 11h3v1H7zM11 4h4v1h-4zM11 5h1v7h-1zM14 5h1v3h-1zM12 8h2v1h-2zM13 9h1v1h-1zM14 10h1v2h-1z" fill="#000" />
+    </Win>
   ),
   appAscii: () => (
-    <S size={16} vb="0 0 16 16">
-      <rect x="1" y="1" width="14" height="14" fill="#1a1aff" />
-      <path d="M4.5 13V5.5L8 3l3.5 2.5V13M4.5 9h7" fill="none" stroke="#fff" strokeWidth="2" />
-    </S>
+    <Win>
+      <rect width="16" height="16" fill="#00f" />
+      <path d="M6 2h4v2h2v10h-3v-3H7v3H4V4h2zM7 5v3h2V5z" fill="#fff" fillRule="evenodd" />
+    </Win>
   ),
-  appTool: () => (
-    <S size={16} vb="0 0 16 16">
-      <rect x="2.5" y="3.5" width="11" height="9" fill="#fff" stroke="#3b4a6b" />
-      <rect x="2.5" y="3.5" width="11" height="2.5" fill="#3b4a6b" />
-    </S>
+  /** Windows without an icon of their own: options, value viewer, dialogs. */
+  appTool: () => <Win><Bands colors={GREY} /></Win>,
+  appFlags: () => <Win><LetterF border="#0f0" /></Win>,
+  appLexFlags: () => <Win><LetterF border="#f0f" /></Win>,
+  appStack: () => (
+    <Win>
+      <Bands colors={['#00ff80', '#00e080', '#00c080', '#00a080', '#008080']} />
+      <rect x="4" width="9" height="16" fill="#000" />
+      {[1, 4, 7, 10, 13].map((y) => <rect key={y} x="5" y={y} width="7" height="2" fill="#00c080" />)}
+    </Win>
   ),
+  appVars: () => (
+    <Win>
+      <rect width="16" height="16" fill="#ff0" />
+      <path d="M1.5 1.5h13v13h-13zM1 5.5h14M1 9.5h14M9.5 1v14" fill="none" stroke="#000080" />
+    </Win>
+  ),
+  appCalculator: () => (
+    <Win>
+      <rect width="16" height="16" fill="#000" />
+      {['#f0f', '#ff40c0', '#ff8080', '#ffc040', '#ff0'].map((c, i) => <rect key={c} x={3 + i * 2} y="3" width="2" height="10" fill={c} />)}
+    </Win>
+  ),
+  appConvertor: () => (
+    <Win>
+      <Bands colors={GREY} />
+      <rect y="3" width="16" height="10" fill="#d0d0d0" />
+      <path d="M1 4h1v8H1zM2 7h2v1H2zM4 4h1v8H4zM6 4h4v1H6zM6 5h1v7H6zM7 7h2v1H7zM7 11h3v1H7zM11 4h1v2h-1zM14 4h1v2h-1zM12 6h2v3h-2zM11 9h1v3h-1zM14 9h1v3h-1z" fill="#00f" />
+    </Win>
+  ),
+  appMemory: () => (
+    <Win>
+      <Bands colors={['#fff', '#d0e8d0', '#a0d0a0', '#70b870', '#409840', '#208020', '#208020']} />
+      <path d="M3.5 3.5h9v9h-9z" fill="none" stroke="#fff" />
+      <path d="M5 1h1v2H5zM8 1h1v2H8zM11 1h1v2h-1zM1 5h2v1H1zM1 8h2v1H1zM1 11h2v1H1zM13 5h2v1h-2zM13 8h2v1h-2z" fill="#fff" />
+      <path d="M5 13h1v2H5zM8 13h1v2H8zM11 13h1v2h-1zM13 11h2v1h-2z" fill="#208020" />
+    </Win>
+  ),
+  appDebug: () => <Win><Bands colors={['#f00', '#d80000', '#b00000', '#880000', '#600000', '#380000', '#100000']} /></Win>,
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />
@@ -191,7 +255,7 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
   ),
   dropArrow: () => (
     <S size={8} vb="0 0 8 8">
-      <path d="M1 2.5h6L4 6z" fill="#333" />
+      <path d="M1 2.5h6L4 6z" fill="#000" />
     </S>
   ),
 };

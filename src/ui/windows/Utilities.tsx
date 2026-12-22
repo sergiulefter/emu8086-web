@@ -32,7 +32,7 @@ export function CalculatorWindow() {
     setExpr('');
   };
   return (
-    <Window id="calculator" title="calculator - expression evaluator" icon={<Icons.appTool />}>
+    <Window id="calculator" title="calculator - expression evaluator" icon={<Icons.appCalculator />}>
       <div className="dlg" style={{ gap: 6 }}>
         <pre className="debug-log sunken" style={{ flex: 1 }}>{history.join('\n') || 'type an expression and press Enter, e.g.  (0B800h + 162) * 2   or   1111_0000b >> 4'}</pre>
         <input
@@ -81,7 +81,7 @@ export function ConvertorWindow() {
     },
   ];
   return (
-    <Window id="convertor" title="base convertor" icon={<Icons.appTool />} resizable={false}>
+    <Window id="convertor" title="base convertor" icon={<Icons.appConvertor />} resizable={false}>
       <div className="dlg">
         <div className="row">
           <label className="row" style={{ gap: 3 }}><input type="radio" checked={bits === 8} onChange={() => setBits(8)} />8 bit</label>
@@ -178,7 +178,7 @@ export function DebugLogWindow() {
     store.emit();
   };
   return (
-    <Window id="debug" title="debug log - debug.exe emulation" icon={<Icons.appTool />}>
+    <Window id="debug" title="debug log - debug.exe emulation" icon={<Icons.appDebug />}>
       <div className="dlg" style={{ padding: 4, gap: 4 }}>
         <pre className="debug-log sunken" ref={out} data-testid="debug-log">
           {machineLog.length ? machineLog.join('\n') + '\n' : ''}
