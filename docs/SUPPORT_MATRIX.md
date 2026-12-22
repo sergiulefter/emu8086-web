@@ -13,7 +13,7 @@ EMU8086 compatibility (ADR-001).
 | Arithmetic | ADD, ADC, SUB, SBB, CMP, INC, DEC, NEG, MUL, IMUL, DIV, IDIV, CBW, CWD, AAA, AAS, AAM, AAD, DAA, DAS | divide error → INT 0 → explicit stop message |
 | Logic / shifts | AND, OR, XOR, NOT, TEST, SHL/SAL, SHR, SAR, ROL, ROR, RCL, RCR | count 1, CL, or an immediate up to 31 (expanded to repeated single shifts) |
 | Strings | MOVSB/W, CMPSB/W, SCASB/W, LODSB/W, STOSB/W, MOVS/CMPS/SCAS/LODS/STOS with operands; REP/REPE/REPZ/REPNE/REPNZ | segment override on the source operand |
-| Control | JMP (short/near/far, register, memory), CALL (near/far/register/memory), RET/RETN/RETF [n], Jcc (all 30 aliases), LOOP/LOOPE/LOOPZ/LOOPNE/LOOPNZ, JCXZ, INT, INT 3, INTO, IRET | out-of-range Jcc → opposite Jcc + JMP; out-of-range LOOP/JCXZ → error |
+| Control | JMP (short/near/far, register, memory), CALL (near/far/register/memory), RET/RETN/RETF [n], Jcc (all 30 aliases), LOOP/LOOPE/LOOPZ/LOOPNE/LOOPNZ, JCXZ, INT, INT 3, INTO, IRET | out-of-range Jcc → opposite Jcc + JMP; out-of-range JCXZ → `OR CX, CX` + JNZ + JMP and out-of-range LOOP → `DEC CX` + JCXZ + JMP, which change the flags, as in EMU8086; out-of-range LOOPE/LOOPNE → error (the code EMU8086 generates does not stop when CX reaches 0); a colon after the target (`jne done:`) is accepted |
 | Processor control | CLC, STC, CMC, CLD, STD, CLI, STI, HLT, NOP, WAIT/FWAIT, LOCK | ESC (FPU) → error |
 | 80186 (EMU8086 accepts) | PUSH imm, PUSHA, POPA | assembled with a warning |
 
@@ -22,8 +22,9 @@ EMU8086 compatibility (ADR-001).
 displacement; direct `[1234h]`; variables (`var`, `var[BX]`, `[var+2]`, `var+2[SI]`); segment overrides
 (`ES:[DI]`, `[ES:DI]`, `CS:var`). `BP`-based addresses default to SS. Size comes from the register,
 `BYTE/WORD/DWORD PTR`, `b.`/`w.`, or the variable type (a `DD` variable used with a 16-bit register is a word access,
-as in EMU8086's double_word example). An explicit size turns off the short accumulator form, as in EMU8086
-(`MOV AL, BYTE PTR w1` is `8A 06 …`, not `A0 …`). An operand that starts with `(` is a memory reference, as in
+as in EMU8086's double_word example). `MOV` between AL/AX and a direct address follows EMU8086: a variable declared in
+another size turns off the short form (with `w1 DW 1`, `MOV AL, BYTE PTR w1` is `8A 06 …`, not `A0 …`); otherwise the
+short form is used and a written size is ignored, even a wrong one (with `b1 DB 1`, `MOV w. b1, AL` is `A2 …`). An operand that starts with `(` is a memory reference, as in
 EMU8086 (`MOV AX, (2+3)*4` reads the word at offset 20). Without any of these, the size follows EMU8086 4.08: a byte
 when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `INC [BX]`), a word otherwise
 (`MOV [BX], 300`).
@@ -32,6 +33,8 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | Item | Status |
 |---|---|
 | `ORG`, `DB`, `DW`, `DD`, `n DUP(…)`, `?`, strings `'…'` / `"…"` (a doubled quote stays two quote characters, as in EMU8086) | supported. As in EMU8086 4.08, DUP does not nest: an inner `n DUP(…)` stores just `n` (`2 DUP(1, 2 DUP(7))` is `01 02 01 02`) |
+| Instruction names as labels (`wait:`, `loop:`) | supported, as in EMU8086; `wait` can also name a variable, constant or procedure |
+| a comma at the end of a `DB` or `DW` list | ignored, as in EMU8086; an error after `DD`, where EMU8086 stores an extra zero |
 | `name: DB …` | a label, not a variable, as in EMU8086 (`mov dx, msg` loads the offset of msg) |
 | `name MACRO p1, p2 … ENDM` (or `name ENDM`), `LOCAL` | supported as in EMU8086 4.08: defined before use; arguments split by commas or blanks, quotes keep a string whole; textual, case-insensitive substitution (not in the instruction name or inside quotes); missing arguments are empty, extra ones ignored; `LOCAL x` becomes `X_LOC<n>TMP`; errors point at the call line |
 | `INCLUDE 'emu8086.inc'` (quoted or bare name) | supported: EMU8086 4.08's emu8086.inc is bundled unchanged (PRINT, PRINTN, PUTC, GOTOXY, CURSOROFF, CURSORON and the DEFINE_… procedures). Other file names are reported as not found. |
@@ -40,8 +43,8 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | `NAME`, `TITLE`, `PAGE`, `ASSUME`, `.8086`, `.186`, `SUBTTL` | accepted and ignored |
 | `COMMENT <delim> … <delim>` | supported |
 | `OFFSET` (also `OFFSET var[2]`), `SHORT`, `NEAR PTR`, `FAR PTR`, `$` (`$3` means `$+3`, as in EMU8086's tutorial) | supported |
-| `SEG name` | only as `MOV reg16, SEG name`, assembled as `MOV reg16, CS` like EMU8086 (COM programs have one segment) |
-| operators `+ - * /`, parentheses | supported |
+| `SEG name` | only as the source of `MOV` to a 16-bit register or memory, assembled as `MOV …, CS` like EMU8086 (COM programs have one segment). An undefined name is an error; EMU8086 stores 0 |
+| operators `+ - * / %`, `<< >>`, `& ^ \|`, parentheses | supported, with C precedence as in EMU8086 (`1 + 2 << 3` is 24). Division or `%` by zero is an error; EMU8086 gives 0 |
 | `HIGH`, `LOW`, `LENGTH`, `SIZE`, `TYPE`, `MOD`, `SHL`, `SHR`, `AND`, `OR`, `XOR`, `NOT` as expression operators | "wrong parameters", as in EMU8086 4.08, which does not have them. These words are free for your own names (EMU8086's examples use `size = ($ - x1) / 2`). |
 | numbers: `162`, `162d`, `0B800h`, `0x1F`, `0000_1111b`, `17o`, `17q`, `'A'`, `'AB'` | supported (`q` is an extra) |
 | `.RADIX base` | supported: numeric base 2–16, decimal selectors; explicit suffixes and `0x` override the default |

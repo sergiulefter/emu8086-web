@@ -45,7 +45,7 @@ export type Expr =
   | { k: 'undef'; col: number };
 
 const UNARY_KEYWORDS = new Set(['OFFSET', 'SEG']);
-const MUL_OPS = new Set(['*', '/']);
+const MUL_OPS = new Set(['*', '/', '%']);
 /**
  * MASM operators that EMU8086 4.08 does not have: it rejects `HIGH 1234h`, `LENGTH msg`, `17 MOD 5`, `NOT 1`
  * or `x SHL 2` with "wrong parameters". They are plain names here (its own examples use `size` as a constant).
@@ -101,21 +101,42 @@ export class ExprParser {
   }
 
   private parseOr(): Expr {
-    let l = this.parseAnd();
+    let l = this.parseXor();
     while (this.isPunct('|')) {
       const t = this.peek()!;
       this.pos++;
-      l = { k: 'bin', op: 'OR', l, r: this.parseAnd(), col: t.col };
+      l = { k: 'bin', op: 'OR', l, r: this.parseXor(), col: t.col };
+    }
+    return l;
+  }
+
+  private parseXor(): Expr {
+    let l = this.parseAnd();
+    while (this.isPunct('^')) {
+      const t = this.peek()!;
+      this.pos++;
+      l = { k: 'bin', op: '^', l, r: this.parseAnd(), col: t.col };
     }
     return l;
   }
 
   private parseAnd(): Expr {
-    let l = this.parseAdd();
+    let l = this.parseShift();
     while (this.isPunct('&')) {
       const t = this.peek()!;
       this.pos++;
-      l = { k: 'bin', op: 'AND', l, r: this.parseAdd(), col: t.col };
+      l = { k: 'bin', op: 'AND', l, r: this.parseShift(), col: t.col };
+    }
+    return l;
+  }
+
+  /** `<<` and `>>` bind as in C, looser than + and -: EMU8086 4.08 assembles 1 + 2 << 3 as 24. */
+  private parseShift(): Expr {
+    let l = this.parseAdd();
+    while (this.isPunct('<<') || this.isPunct('>>')) {
+      const t = this.peek()!;
+      this.pos++;
+      l = { k: 'bin', op: t.text, l, r: this.parseAdd(), col: t.col };
     }
     return l;
   }
@@ -228,6 +249,8 @@ export interface MemOperand {
   /** Explicit (PTR / b. / w.) or variable-implied size. */
   size: SizeHint;
   explicitSize: boolean;
+  /** Declared element size of the variable in the address, whatever PTR says; 0 without a variable. */
+  varSize: number;
   seg: number;
   base: number; // -1 | BX(3) | BP(5)
   index: number; // -1 | SI(6) | DI(7)
@@ -400,7 +423,7 @@ function classify(expr: Expr, col: number, line: number, symbols: SymbolKindLook
     d = d ? { k: 'bin', op: '+', l: d, r: term, col: term.col } : term;
   }
   const size = (ptrSize || info.varSize) as SizeHint;
-  return { kind: 'mem', size, explicitSize: ptrSize !== 0, seg, base, index, disp: d, col };
+  return { kind: 'mem', size, explicitSize: ptrSize !== 0, varSize: info.varSize, seg, base, index, disp: d, col };
 }
 
 function hasReg(e: Expr): boolean {

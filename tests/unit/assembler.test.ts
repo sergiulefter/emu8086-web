@@ -88,9 +88,40 @@ describe('labels and jumps', () => {
     expect(hexOf('org 100h\nl: jz l\njnz l\njc l\njnc l\njnge l\njpe l')).toBe('74fe75fc72fa73f87cf67af4');
   });
 
-  it('LOOP out of range is an error (no automatic conversion)', () => {
-    const [e] = errorsOf(`org 100h\nl: nop\ndb 200 dup(0)\nloop l`);
-    expect(e.message).toMatch(/LOOP target is out of range/);
+  it('converts an out-of-range LOOP to DEC CX + JCXZ + JMP (EMU8086)', () => {
+    const r = assemble('org 100h\nl: nop\ndb 200 dup(90h)\nloop l');
+    expect(r.ok).toBe(true);
+    expect(Buffer.from(r.bytes.subarray(201)).toString('hex')).toBe('49e303e931ff');
+    expect(r.notes.some((n) => n.includes('LOOP'))).toBe(true);
+  });
+
+  it('LOOPE/LOOPNE out of range stay errors: the code EMU8086 generates never ends when CX reaches 0', () => {
+    for (const op of ['loope', 'loopz', 'loopne', 'loopnz']) {
+      const [e] = errorsOf(`org 100h\nl: nop\ndb 200 dup(90h)\n${op} l`);
+      expect(e.message).toMatch(/target is out of range/);
+    }
+  });
+
+  it('converts an out-of-range JCXZ to OR CX, CX + JNZ + JMP (EMU8086)', () => {
+    const r = assemble('org 100h\njcxz done\ndb 200 dup(90h)\ndone: ret');
+    expect(r.ok).toBe(true);
+    expect(Buffer.from(r.bytes.subarray(0, 7)).toString('hex')).toBe('0bc97503e9c800');
+    expect(r.notes.some((n) => n.includes('JCXZ'))).toBe(true);
+  });
+
+  it('a colon after a jump target is accepted, elsewhere it is not', () => {
+    expect(hexOf('org 100h\nl: jne l:\ncall l:')).toBe('75fee8fbff');
+    expect(errorsOf('org 100h\nl: push ax:')).toHaveLength(1);
+    expect(errorsOf('org 100h\nl: mov ax, l:')).toHaveLength(1);
+    expect(errorsOf('org 100h\nl: jmp l::')).toHaveLength(1);
+  });
+
+  it('instruction names can be labels; directives and registers cannot', () => {
+    expect(hexOf('org 100h\nwait: in al, 7\njz wait\nwait')).toBe('e40774fc9b');
+    expect(errorsOf('org 100h\noffset: ret')[0].message).toMatch(/reserved word/);
+    expect(errorsOf('org 100h\nax: ret')).toHaveLength(1);
+    expect(errorsOf('org 100h\nloop proc\nret\nloop endp').length).toBeGreaterThan(0); // an error in EMU8086 too
+    expect(errorsOf('org 100h\nwait: nop\nwait: nop')[0].message).toMatch(/duplicate declaration of: wait/);
   });
 
   it('CALL/RET with PROC; RET inside FAR PROC becomes RETF', () => {
@@ -117,6 +148,49 @@ describe('data and variables', () => {
     expect(hexOf('org 100h\nmov al, v\nmov v, 5\nret\nv db 7')).toBe('a00901c606090105c307');
     expect(hexOf('org 100h\nmov ax, w\nret\nw dw 7')).toBe('a10401c30700');
     expect(errorsOf('org 100h\nmov al, w\nret\nw dw 7')[0].message).toMatch(/operands do not match/);
+  });
+
+  it('a wrong b./w. is ignored only for AL/AX with a direct address in the register size (EMU8086)', () => {
+    const vars = '\nret\nbv db 1\nwv dw 1';
+    expect(hexOf(`org 100h\nmov w. bv, al${vars}`)).toBe('a20401c3010100');
+    // each of these is "operands do not match" in EMU8086 4.08
+    for (const line of [
+      'mov w. bv, bl', 'mov w. wv, al', 'mov word ptr [bx], al', 'mov b. [bx], ax', 'mov byte ptr wv, bx',
+      'mov bl, w. bv', 'mov bx, b. wv', 'mov wv, al', 'mov bv, ax', 'mov al, wv', 'mov ax, bv',
+      'add w. bv, al', 'cmp b. wv, bx', 'xchg w. bv, bl', 'test w. bv, bl', 'mov b. wv, ds',
+    ]) {
+      const e = errorsOf(`org 100h\n${line}${vars}`);
+      expect(e.map((d) => d.line), line).toEqual([2]);
+    }
+  });
+
+  it('MOV mem, SEG name stores CS; byte operands and undefined names are errors', () => {
+    expect(hexOf('org 100h\nmov v, seg v\nret\nv dw 0')).toBe('8c0e0501c30000');
+    for (const line of ['mov b, seg v', 'mov al, seg v', 'mov ds, seg v', 'push seg v', 'add ax, seg v', 'mov v, seg nosuch', 'mov ax, seg nosuch']) {
+      expect(errorsOf(`org 100h\n${line}\nret\nv dw 0\nb db 0`), line).toHaveLength(1);
+    }
+  });
+
+  it('one comma may end a DB or DW list', () => {
+    expect(hexOf("db 'a', 1,\ndw 2,")).toBe('61010200');
+    for (const line of ["db 'x', , 'y'", 'db , 1', 'db 1,,', 'db ,', 'dd 1,']) {
+      expect(errorsOf(line)[0]?.message, line).toMatch(/missing value/);
+    }
+  });
+
+  it('<< and >> in expressions, with the 16-bit limit EMU8086 has', () => {
+    expect(hexOf('mov ax, 1 + 2 << 3\nmov ax, 1 | 2 << 1\nmov ax, -8 >> 1')).toBe('b81800b80500b8fcff');
+    for (const line of ['mov ax, 1 << 16', 'mov ax, 0FFFFh << 4', 'mov al, 1 << 9', 'mov ax, 1 << -1', 'mov ax, 1 <', 'mov ax, 1 < < 2']) {
+      expect(errorsOf(line), line).toHaveLength(1);
+    }
+  });
+
+  it('% and ^ in expressions, with C precedence as in EMU8086', () => {
+    expect(hexOf('mov ax, 1 + 17 % 5\nmov ax, 7 ^ 3 & 1\nmov ax, 1 | 6 ^ 7')).toBe('b80300b80600b80100');
+    expect(errorsOf('mov ax, 5 % 0')[0].message).toMatch(/division by zero/);
+    for (const line of ['mov ax, 5 %', 'mov ax, % 5', 'mov ax, ^ 5', 'mov ax, 0FFFFh ^ 10000h']) {
+      expect(errorsOf(line), line).toHaveLength(1);
+    }
   });
 
   it('OFFSET, LEA, indexed variables', () => {
@@ -151,8 +225,9 @@ describe('data and variables', () => {
     expect(errorsOf('org 100h\nmov al, d\nret\nd dd 1')[0].message).toMatch(/DWORD/);
   });
 
-  it('BYTE PTR / WORD PTR turns off the short accumulator form', () => {
-    expect(hexOf('org 100h\nmov al, byte ptr w\nmov word ptr w, ax\nret\nw dw 1')).toBe('8a060901' + '89060901' + 'c3' + '0100');
+  it('AL/AX use the short form unless the variable is declared in another size', () => {
+    // EMU8086 4.08: 8A 06 08 01, A3 08 01
+    expect(hexOf('org 100h\nmov al, byte ptr w\nmov word ptr w, ax\nret\nw dw 1')).toBe('8a060801' + 'a30801' + 'c3' + '0100');
   });
 
   it('LEA of a direct address is MOV reg, imm16 (EMU8086 4.08 listing)', () => {

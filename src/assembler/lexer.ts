@@ -28,7 +28,7 @@ export interface Token {
 
 const IDENT_START = /[A-Za-z_@?.$]/;
 const IDENT_PART = /[A-Za-z0-9_@?.$]/;
-const PUNCT = '[](),+-*/:=<>&|!~';
+const PUNCT = '[](),+-*/%:=<>&|^!~';
 
 export interface LexedLine {
   tokens: Token[];
@@ -89,6 +89,11 @@ export function lexLine(text: string, line: number, defaultRadix = 10): LexedLin
       const spelled = text.slice(i, j);
       tokens.push({ kind: 'ident', text: spelled, upper: spelled.toUpperCase(), value: 0, col });
       i = j;
+      continue;
+    }
+    if ((c === '<' || c === '>') && text[i + 1] === c) {
+      tokens.push({ kind: 'punct', text: c + c, upper: c + c, value: 0, col });
+      i += 2;
       continue;
     }
     if (PUNCT.includes(c)) {

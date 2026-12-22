@@ -122,6 +122,7 @@ export const DIRECTIVES = new Set<string>([
 
 // HIGH, LOW, LENGTH, SIZE, TYPE and MOD are not EMU8086 operators, so they are free names (`size = ($ - x1) / 2`)
 const RESERVED = new Set<string>([...MNEMONICS, ...DIRECTIVES, 'SEG']);
+RESERVED.delete('WAIT'); // not an instruction in EMU8086 4.08, so it is a free name there; alone it still assembles as 9B here
 
 export interface AssembleOptions {
   /** Upper bound on address-assignment passes. */
@@ -353,7 +354,8 @@ class Assembler {
     // `label:`
     if (toks.length >= 2 && toks[0].kind === 'ident' && toks[1].kind === 'punct' && toks[1].text === ':' && !lookupReg(toks[0].upper)) {
       const name = toks[0];
-      this.checkName(name, line);
+      // EMU8086 takes instruction names as labels (its examples use `wait:`)
+      if (!MNEMONICS.has(name.upper)) this.checkName(name, line);
       const st = this.newStmt(line, name.col, '', endCol, procFar);
       st.label = { name: name.upper, col: name.col };
       const nextIsData = toks[2] && DATA_DIRECTIVES[toks[2].upper] !== undefined;
@@ -383,7 +385,7 @@ class Assembler {
     const second = toks[k + 1];
     if (second && (second.kind === 'ident' || (second.kind === 'punct' && second.text === '='))) {
       const d = second.upper;
-      if (DATA_DIRECTIVES[d] !== undefined && !MNEMONICS.has(first.upper)) {
+      if (DATA_DIRECTIVES[d] !== undefined && (!MNEMONICS.has(first.upper) || !RESERVED.has(first.upper))) {
         this.checkName(first, line);
         this.defineSymbol(first, line, 'var', DATA_DIRECTIVES[d]);
         const st = this.newStmt(line, second.col, d, endCol, procFar);
@@ -565,7 +567,7 @@ class Assembler {
       case 'seg': throw new AsmError('segment override is not allowed in this expression', line, e.col);
       case 'dup': throw new AsmError('DUP is only allowed in DB/DW/DD', line, e.col);
       case 'un': {
-        if (e.op === 'SEG') throw new AsmError('SEG is supported only as MOV reg16, SEG name (COM programs have a single segment; use CS)', line, e.col, 3);
+        if (e.op === 'SEG') throw new AsmError('SEG is supported only as the source of MOV, e.g. MOV AX, SEG name (COM programs have a single segment; use CS)', line, e.col, 3);
         // OFFSET b1[2] is the address of b1 + 2, as in EMU8086
         const a = this.evaluate(e.op === 'OFFSET' ? stripBrackets(e.e) : e.e, line);
         let v = a.v;
@@ -591,8 +593,25 @@ class Assembler {
               v = 0;
             } else v = Math.trunc(a.v / (b.v || 1));
             break;
+          case '%':
+            if (b.known && b.v === 0) {
+              if (this.final) throw new AsmError('division by zero in expression', line, e.col);
+              v = 0;
+            } else v = a.v % (b.v || 1);
+            break;
           case 'AND': v = a.v & b.v; break; // the & operator
           case 'OR': v = a.v | b.v; break; // the | operator
+          case '^': v = a.v ^ b.v; break;
+          case '<<':
+          case '>>':
+            if (b.known && (b.v < 0 || b.v > 31)) {
+              if (this.final) throw new AsmError(`shift count ${b.v} is out of range (0..31)`, line, e.col, 2);
+              v = 0;
+            } else {
+              // not JavaScript's 32-bit shift: bits past the operand size must reach the range checks (1 << 16)
+              v = e.op === '<<' ? a.v * 2 ** b.v : Math.floor(a.v / 2 ** b.v);
+            }
+            break;
           default: throw new AsmError(`unsupported operator ${e.op}`, line, e.col);
         }
         // label - label is an absolute distance; label + n stays relocatable
@@ -760,6 +779,10 @@ class Assembler {
           const at = i === 0 ? st.endCol : st.args[i - 1][st.args[i - 1].length - 1]?.col ?? st.endCol;
           throw new AsmError(`missing operand ${i + 1} for ${st.op}`, st.line, at, 1);
         }
+        // `jne done:` jumps to done, as in EMU8086's mouse2 example
+        const jump = JCC[st.op] !== undefined || LOOPS[st.op] !== undefined || st.op === 'JMP' || st.op === 'CALL';
+        const name = a[a.length - 2];
+        if (jump && a[a.length - 1].text === ':' && name?.kind === 'ident' && !lookupReg(name.upper)) a = a.slice(0, -1);
         return parseOperand(a, st.line, st.endCol, this.symbolKinds);
       });
     }
@@ -870,6 +893,8 @@ class Assembler {
       count++;
     };
     const items = (groups: Token[][], depth: number) => {
+      // EMU8086 ignores a comma at the end of a DB or DW list. After DD it stores an extra zero; that stays an error.
+      if (size < 4 && groups.length > 1 && groups[groups.length - 1].length === 0) groups = groups.slice(0, -1);
       for (const g of groups) {
         if (g.length === 0) throw new AsmError(`missing value in ${st.op} list`, st.line, st.col);
         const dupIdx = g.findIndex((t) => t.upper === 'DUP');
@@ -1036,7 +1061,7 @@ class Assembler {
         const [a, bRaw] = ops;
         if (a.kind !== 'reg' || a.reg.size !== 2 || a.reg.isSeg) throw new AsmError(`${op}: first operand must be a 16-bit general register`, L, a.col);
         let b = bRaw;
-        if (b.kind === 'imm') b = { kind: 'mem', size: 0, explicitSize: false, seg: -1, base: -1, index: -1, disp: b.expr, col: b.col };
+        if (b.kind === 'imm') b = { kind: 'mem', size: 0, explicitSize: false, varSize: 0, seg: -1, base: -1, index: -1, disp: b.expr, col: b.col };
         if (b.kind !== 'mem') throw new AsmError(`${op}: second operand must be a memory reference`, L, b.col);
         if (op === 'LEA' && b.base < 0 && b.index < 0) {
           // EMU8086 4.08 assembles LEA of a direct address as MOV reg, imm16 (BE 15 01 for LEA SI, x),
@@ -1106,9 +1131,21 @@ class Assembler {
     throw new AsmError(`unknown instruction '${op}'`, L, st.col, op.length);
   }
 
+  /**
+   * MOV between AL/AX and a direct address has a short form (A0-A3). EMU8086 uses it unless the variable is declared
+   * in another size (`w1 DW 1` / `MOV AL, BYTE PTR w1` is 8A 06), and then ignores a written size, even a wrong one:
+   * `week DB 0` / `MOV w. week, AL` is A2 (its datefile example).
+   */
+  private shortAccumulator(m: MemOperand, r: RegOperand): boolean {
+    if (r.reg.code !== 0 || m.base >= 0 || m.index >= 0) return false;
+    if (m.explicitSize && m.size === 4) return false;
+    return !m.varSize || m.varSize === r.reg.size || (m.varSize === 4 && r.reg.size === 2);
+  }
+
   private encodeMov(st: Stmt, ops: Operand[]): number[] {
     this.expectCount(st, ops, 2);
-    const [a, b] = ops;
+    const a = ops[0];
+    let b = ops[1];
     const L = st.line;
     if (a.kind === 'imm' || a.kind === 'far') throw new AsmError('MOV: the destination cannot be an immediate value', L, a.col);
     if (b.kind === 'far') throw new AsmError('MOV: invalid source operand', L, b.col);
@@ -1121,6 +1158,12 @@ class Assembler {
       if (b.kind === 'mem' && b.size === 1) throw new AsmError('operands do not match: segment registers are 16-bit', L, b.col);
       return [...this.segPrefix(b), 0x8e, ...this.modrm(st, a.reg.code, b as RegOperand | MemOperand)];
     }
+    if (b.kind === 'imm' && b.expr.k === 'un' && b.expr.op === 'SEG') {
+      // COM programs have one segment: EMU8086 assembles MOV AX, SEG var as MOV AX, CS (8C C8), and
+      // MOV var, SEG name as MOV var, CS (8C 0E ..)
+      this.evaluate(stripBrackets(b.expr.e), L); // reports an undefined name
+      b = { kind: 'reg', reg: lookupReg('CS')!, col: b.col };
+    }
     if (b.kind === 'reg' && b.reg.isSeg) {
       if (a.kind === 'reg' && a.reg.size !== 2) throw new AsmError(`operands do not match: ${a.reg.name} is 8-bit, ${b.reg.name} is 16-bit`, L, a.col);
       if (a.kind === 'mem' && a.size === 1) throw new AsmError('operands do not match: segment registers are 16-bit', L, a.col);
@@ -1128,10 +1171,6 @@ class Assembler {
     }
     if (a.kind === 'reg') {
       const size = a.reg.size;
-      if (b.kind === 'imm' && b.expr.k === 'un' && b.expr.op === 'SEG' && size === 2) {
-        // COM programs have one segment: EMU8086 assembles MOV AX, SEG var as MOV AX, CS (8C C8)
-        return [0x8c, 0xc0 | (1 << 3) | a.reg.code];
-      }
       if (b.kind === 'imm') {
         return size === 1 ? [0xb0 + a.reg.code, this.imm(st, b, 1)] : [0xb8 + a.reg.code, ...le16(this.imm(st, b, 2))];
       }
@@ -1139,9 +1178,9 @@ class Assembler {
         if (b.reg.size !== size) throw new AsmError(`operands do not match: ${a.reg.name} is ${size * 8}-bit, ${b.reg.name} is ${b.reg.size * 8}-bit`, L, b.col);
         return [size === 1 ? 0x8a : 0x8b, ...this.modrm(st, a.reg.code, b)];
       }
-      this.memSize(st, b, a);
-      // EMU8086 drops the short accumulator form when the size is written out: MOV AL, BYTE PTR w1 is 8A 06
-      if (a.reg.code === 0 && b.base < 0 && b.index < 0 && !b.explicitSize) {
+      const short = this.shortAccumulator(b, a);
+      if (!short) this.memSize(st, b, a);
+      if (short) {
         const d = b.disp ? this.val(b.disp, L).v & 0xffff : 0;
         return [...this.segPrefix(b), size === 1 ? 0xa0 : 0xa1, ...le16(d)];
       }
@@ -1150,8 +1189,9 @@ class Assembler {
     // a is memory
     if (b.kind === 'mem') throw new AsmError('MOV cannot copy memory to memory; use a register in between', L, b.col);
     if (b.kind === 'reg') {
-      const size = this.memSize(st, a, b);
-      if (b.reg.code === 0 && a.base < 0 && a.index < 0 && !a.explicitSize) {
+      const short = this.shortAccumulator(a, b);
+      const size = short ? b.reg.size : this.memSize(st, a, b);
+      if (short) {
         const d = a.disp ? this.val(a.disp, L).v & 0xffff : 0;
         return [...this.segPrefix(a), size === 1 ? 0xa2 : 0xa3, ...le16(d)];
       }
@@ -1276,6 +1316,23 @@ class Assembler {
     const t = this.jumpTarget(st, ops[0]);
     const addr = st.address + st.prefixes.length;
     const rel = t.v - (addr + 2);
+    if (st.op === 'JCXZ' || st.op === 'LOOP') {
+      if (!st.longJump && t.known && (rel < -128 || rel > 127)) {
+        st.longJump = true;
+        this.changed = true;
+      }
+      if (st.longJump) {
+        // EMU8086's replacements, also after SHORT. Both change flags that the short instruction leaves alone.
+        // LOOPE and LOOPNE stay errors: EMU8086's code for them (LOOPNE or LOOPE over the JMP) also jumps when
+        // CX reaches 0, so the loop would not end.
+        if (st.op === 'LOOP') {
+          if (this.final) this.notes.push(`line ${st.line}: LOOP target is out of short range; replaced with DEC CX + JCXZ + JMP (6 bytes)`);
+          return [0x49, 0xe3, 3, 0xe9, ...le16((t.v - (addr + 6)) & 0xffff)];
+        }
+        if (this.final) this.notes.push(`line ${st.line}: JCXZ target is out of short range; replaced with OR CX, CX + JNZ + JMP (7 bytes)`);
+        return [0x0b, 0xc9, 0x75, 3, 0xe9, ...le16((t.v - (addr + 7)) & 0xffff)];
+      }
+    }
     if (this.final && t.known && (rel < -128 || rel > 127)) {
       throw new AsmError(`${st.op} target is out of range by ${rel > 0 ? rel - 127 : -128 - rel} bytes (limit is -128..+127)`, st.line, ops[0].col);
     }
