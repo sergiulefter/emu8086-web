@@ -35,8 +35,9 @@ explicit message. Nothing is faked.
 - **Menus** list the same items as EMU8086 4.08. Items that cannot work in a browser are greyed out with a tooltip:
   keystroke macros, fasm, set output directory, the virtual devices and the virtual drive. The file menu has no
   recent-files list and no exit item.
-- **Fonts**: IBM VGA 8×14 stands in for the Windows "Terminal" font, and IBM VGA 9×16 is used for the screen
-  (int10h.org, CC BY-SA 4.0). UI text uses Segoe UI or Tahoma when installed, otherwise a sans-serif fallback
+- **Fonts**: IBM VGA 8×14 stands in for the Windows "Terminal" font (cut to 8×12 in the ascii codes window, where
+  some glyphs differ by a few pixels), and IBM VGA 9×16 is used for the screen (int10h.org, CC BY-SA 4.0).
+  UI text uses Segoe UI or Tahoma when installed, otherwise a sans-serif fallback
   such as DejaVu Sans on Linux.
 
 ## Not supported yet (greyed out, or an explicit message)

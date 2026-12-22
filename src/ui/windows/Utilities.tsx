@@ -1,11 +1,12 @@
 /* GPL-3.0-only — see ADDITIONAL_TERMS.md */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { Window } from './Window';
 import { Icons } from '../icons';
 import { store, useStore } from '../store';
 import { evaluate, formatIn } from '../../debug/calc';
 import { runDebugCommand, type DebugContext } from '../../debug/debugCommands';
 import { CP437 } from '../../devices/vga/textmode';
+import { FONT_8X12 } from './font8x12';
 
 // ============================================================ calculator
 export function CalculatorWindow() {
@@ -121,35 +122,90 @@ export function ConvertorWindow() {
 /** Names the EMU8086 4.08 ascii codes table shows (in red) instead of a glyph. */
 const ASCII_NAMES: Record<number, string> = { 0: 'null', 7: 'beep', 8: 'back', 9: 'tab', 10: 'newl', 13: 'cret', 32: 'spa', 255: 'res' };
 
+const ASCII_W = 647;
+const ASCII_H = 398;
+const ASCII_COL = 80;
+const ASCII_ROW = 12;
+/** Left and top of the first entry. */
+const ASCII_ORIGIN = 7;
+/** Every entry starts with a 5-character number field, so glyphs stay in place in both number systems. */
+const ASCII_FIELD = 5;
+
+const asciiNumber = (code: number, hex: boolean) =>
+  hex ? `${code.toString(16).toUpperCase().padStart(2, '0')}:` : `${String(code).padStart(3, '0')}:`;
+
+function drawAsciiTable(canvas: HTMLCanvasElement, hex: boolean): void {
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, ASCII_W, ASCII_H);
+  const draw = (chars: number[], x: number, y: number, color: string) => {
+    g.fillStyle = color;
+    chars.forEach((ch, i) => {
+      for (let row = 0; row < 12; row++) {
+        const bits = FONT_8X12[ch * 12 + row];
+        for (let b = 0; b < 8; b++) if (bits & (0x80 >> b)) g.fillRect(x + i * 8 + b, y + row, 1, 1);
+      }
+    });
+  };
+  const ascii = (text: string) => Array.from(text, (c) => c.charCodeAt(0));
+  for (let code = 0; code < 256; code++) {
+    const x = ASCII_ORIGIN + (code >> 5) * ASCII_COL;
+    const y = ASCII_ORIGIN + (code & 31) * ASCII_ROW;
+    const name = ASCII_NAMES[code];
+    draw(ascii(`${asciiNumber(code, hex)} `.padStart(ASCII_FIELD)), x, y, hex ? '#007500' : '#757575');
+    draw(name ? ascii(name) : [code], x + ASCII_FIELD * 8, y, name ? '#ff0000' : '#000000');
+  }
+}
+
+/** The table's state lives inside the window, so reopening the window starts in decimal, as in EMU8086. */
+function AsciiTable() {
+  const [hex, setHex] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    if (canvas.current) drawAsciiTable(canvas.current, hex);
+  }, [hex]);
+  // Any button switches; the second click of a double-click does not count.
+  const toggle = (e: ReactMouseEvent) => {
+    if (e.detail === 0 || e.detail % 2 === 1) setHex((h) => !h);
+  };
+  return (
+    <div
+      className={`ascii-table${hex ? ' hex' : ''}`}
+      data-testid="ascii-table"
+      onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); /* no autoscroll */ }}
+      onClick={toggle}
+      onAuxClick={toggle}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {/* The canvas covers the text, which stays for screen readers. */}
+      {Array.from({ length: 8 }, (_, col) => (
+        <div key={col} className="ascii-col">
+          {Array.from({ length: 32 }, (_, row) => {
+            const code = col * 32 + row;
+            const name = ASCII_NAMES[code];
+            return (
+              <div key={code} className="ascii-cell" data-code={code}>
+                <span className="n">{asciiNumber(code, hex)}</span>{' '}
+                {name ? <span className="name">{name}</span> : <span className="ch">{CP437[code]}</span>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+      <canvas ref={canvas} width={ASCII_W} height={ASCII_H} aria-hidden="true" />
+    </div>
+  );
+}
+
 /**
  * EMU8086 4.08 ascii codes window: 8 columns of 32 codes, filled top to bottom. A click anywhere switches
- * the numbers between decimal (`065:`) and hexadecimal (`41:`).
+ * the numbers between grey decimal (`065:`) and green hexadecimal (`41:`).
  */
 export function AsciiWindow() {
-  const [hex, setHex] = useState(false);
   return (
     <Window id="ascii" title="ascii codes" icon={<Icons.appAscii />} resizable={false}>
-      <div
-        className="ascii-table"
-        data-testid="ascii-table"
-        title="click to switch between decimal and hexadecimal"
-        onClick={() => setHex((h) => !h)}
-      >
-        {Array.from({ length: 8 }, (_, col) => (
-          <div key={col} className="ascii-col">
-            {Array.from({ length: 32 }, (_, row) => {
-              const code = col * 32 + row;
-              const name = ASCII_NAMES[code];
-              return (
-                <div key={code} className="ascii-cell" data-code={code}>
-                  <span className="n">{hex ? code.toString(16).toUpperCase().padStart(2, '0') : String(code).padStart(3, '0')}:</span>{' '}
-                  {name ? <span className="name">{name}</span> : <span className="ch">{CP437[code]}</span>}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
+      <AsciiTable />
     </Window>
   );
 }

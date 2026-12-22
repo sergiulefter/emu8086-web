@@ -440,12 +440,14 @@ input.sunken:read-only { background: #fff; }
 .flags-grid { display: grid; grid-template-columns: auto auto; gap: 3px 12px; padding: 4px 2px; }
 .flags-grid label { display: flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 14px; }
 
-/* EMU8086 4.08 ascii codes: white client, 8 columns x 32 rows, 80 px columns and 12 px rows (Terminal 8x12) */
-.ascii-table { flex: 1 1 auto; display: flex; background: #fff; padding: 6px 7px; cursor: default; user-select: none;
+/* EMU8086 4.08 ascii codes: a white 647x398 client; the canvas draws the table over the text */
+.ascii-table { flex: 1 1 auto; position: relative; display: flex; background: #fff; padding: 7px; cursor: default; user-select: none;
   font-family: var(--mono); font-size: 14px; line-height: 12px; white-space: pre; overflow: hidden; }
+.ascii-table canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .ascii-col { width: 80px; flex: 0 0 80px; }
 .ascii-cell { height: 12px; }
 .ascii-cell .n { color: #757575; }
+.ascii-table.hex .n { color: #007500; }
 .ascii-cell .ch { color: #000; }
 .ascii-cell .name { color: #ff0000; }
 

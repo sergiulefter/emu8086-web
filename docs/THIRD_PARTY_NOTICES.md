@@ -30,10 +30,12 @@ The candidate emulator `daohainam/emulator-8086-js` has no licence and was not u
 | style-mod, crelt, w3c-keyname, @marijn/find-cluster-break | 4.1.4, 1.0.7, 2.2.8, 1.0.4 | MIT | Marijn Haverbeke |
 | **The Ultimate Oldschool PC Font Pack** v2.2: Web437_IBM_VGA_8x14, 8x16, 9x16 (`public/fonts/`) | 2.2 (2020-11-21) | **CC BY-SA 4.0**, © VileR, https://int10h.org/oldschool-pc-fonts/ | licence text: `public/fonts/LICENSE-oldschool-pc-fonts.txt` |
 | The same font pack: the glyphs of Bm437_IBM_EGA_8x8, for text in video mode 13h (`src/devices/vga/font8x8.ts`) | 2.2 (2020-11-21) | **CC BY-SA 4.0**, © VileR | as above |
+| The same font pack: 8x12 glyphs adapted from Bm437_IBM_VGA_8x14, for the ascii codes window (`src/ui/windows/font8x12.ts`) | 2.2 (2020-11-21) | **CC BY-SA 4.0**, © VileR | as above |
 
 The font files are redistributed unmodified, with attribution, under CC BY-SA 4.0. `font8x8.ts` holds unchanged
-glyphs converted from a font file to a table, and is itself under CC BY-SA 4.0. The ShareAlike term applies to the
-fonts and that file, not to the rest of this program.
+glyphs converted from a font file to a table; `font8x12.ts` holds glyphs converted the same way and cut from 14 rows
+to 12. Both files are themselves under CC BY-SA 4.0. The ShareAlike term applies to the fonts and those two files,
+not to the rest of this program.
 
 **EMU8086 4.08 documentation** (`public/documentation/`, served at https://emu8086.sergiulefter.com/documentation/):
 Copyright (c) 2015 by EMU8086.COM. All rights reserved. Portions Copyright 1997-2010 Barry Allyn.

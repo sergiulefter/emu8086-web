@@ -51,7 +51,7 @@ describe('project licence', () => {
     expect(project).toContain(read('LICENSE').trim());
     expect(project).toContain(read('ADDITIONAL_TERMS.md').trim());
     expect(project).toContain('Corresponding source: ');
-    for (const credit of ['CC BY-SA 4.0', 'VileR', 'fonts/LICENSE-oldschool-pc-fonts.txt', 'Bm437_IBM_EGA_8x8', 'EMU8086.COM',
+    for (const credit of ['CC BY-SA 4.0', 'VileR', 'fonts/LICENSE-oldschool-pc-fonts.txt', 'Bm437_IBM_EGA_8x8', 'Bm437_IBM_VGA_8x14', 'EMU8086.COM',
       'http://www.emu8086.com', 'Barry Allyn', 'emu8086.inc', 'classroom examples']) {
       expect(thirdParty).toContain(credit);
     }

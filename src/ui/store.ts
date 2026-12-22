@@ -110,7 +110,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     memory: { x: 140, y: 80, w: 640, h: 380 },
     calculator: { x: 220, y: 120, w: 430, h: 280 },
     convertor: { x: 260, y: 140, w: 360, h: 280 },
-    ascii: { x: 240, y: 90, w: 656, h: 428 }, // EMU8086 4.08 ascii codes: 8 x 80 px columns, 32 x 12 px rows
+    ascii: { x: 240, y: 90, w: 649, h: 430 }, // EMU8086 4.08 ascii codes: 8 x 80 px columns, 32 x 12 px rows
     options: center(420, 330),
     about: center(Math.min(440, vw - 20), vw < 460 ? Math.min(380, vh - 20) : 300),
     status: center(520, 330),
