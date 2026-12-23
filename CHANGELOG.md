@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1 — 2026-12-23
+
+- The [README](README.md) walks through a first program that adds two numbers and shows the result in AX.
+  The instructions for undoing a step with **F6** now appear under **Debugging**.
+- The [getting started guide](https://emu8086.sergiulefter.com/guide/) explains how to run 8086 assembly
+  on Linux and macOS without setting up Windows, Wine or a virtual machine.
+- The footer, search description and social previews explain that the emulator runs in a browser
+  without installation or an account.
+
 ## 3.1.0 — 2026-12-22
 
 - **Mouse:** programs can use `INT 33h` to reset the mouse, show or hide the pointer, and read its position and

@@ -314,3 +314,16 @@ The assembler fixes are covered by executables compiled with EMU8086 4.08 (`fixt
 for byte. Mouse coordinates, pictures with text in mode 13h, and the layout, colours and clicks of the ascii codes
 window were compared with EMU8086 4.08 running on the same computer. The remaining differences are listed in
 [known differences](KNOWN_UI_DIFFERENCES.md).
+
+## Release verification for v3.1.1 — getting started and project descriptions (2026-12-23)
+
+Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **565 / 565 passed**. The optional hardware-conformance suite was skipped. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=6 --reporter=dot` | **120 / 120 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+The browser tests ran both guide programs and checked that the footer links stayed visible at a width of 320 pixels.
