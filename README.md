@@ -2,16 +2,15 @@
 
 **[Open the emulator](https://emu8086.sergiulefter.com/)** · [Getting started](https://emu8086.sergiulefter.com/guide/) · [Compatibility](#compatibility)
 
-Write Intel 8086 assembly, run it one instruction at a time and watch registers, flags and memory change.
-Press **F6** to undo an instruction, including its effects on memory, screen output and keyboard input.
+emu8086-web brings the familiar EMU8086 interface to your browser. Write, assemble, run and debug
+Intel 8086 programs for free, without installing software or creating an account.
 
-I built this for students who use EMU8086 in class and want to run their programs on Linux or macOS
-without installing Windows software. The emulator is free to use. It runs in your browser tab without
-an account, and the files you open stay on your computer.
+I built it for students who use EMU8086 in class and want to run their programs on Linux or macOS
+without setting up Windows, Wine or a virtual machine. The files you open stay on your computer.
 
 ![emu8086-web debugger paused at RET with the screen showing “Hello from emu8086-web!” and “2 + 3 = 5”](docs/screenshots/07-hello-debugger.png)
 
-## Try stepping backward
+## Your first program
 
 Open the emulator and paste this program into the editor.
 
@@ -24,8 +23,7 @@ ret
 
 1. Press **F5** to assemble the program and load it into the debugger.
 2. Press **F8** twice. Watch AX change to `0002` and then `0005`.
-3. Press **F6**. AX returns to `0002`, and the debugger highlights the `add` instruction again.
-4. Press **F9** to finish. The final `ret` returns control to DOS.
+3. Press **F9** to finish. The final `ret` returns control to DOS.
 
 For more programs, open the **examples** menu or drag an `.asm` file into the editor.
 The emulator's **Load** button accepts raw `.com` and `.bin` files.
@@ -33,6 +31,7 @@ The emulator's **Load** button accepts raw `.com` and `.bin` files.
 ## Debugging
 
 - Set breakpoints, step over a procedure or slow down execution with the step delay.
+- Press **F6** to undo an instruction, including its effects on memory, screen output and keyboard input.
 - Inspect and edit registers, flags, memory, stack entries and variables. Double-click a register
   or memory byte to see the same value in different number systems.
 - Compare the highlighted source line with the disassembly. Use the symbol table, listing and

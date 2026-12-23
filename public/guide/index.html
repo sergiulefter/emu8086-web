@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Getting started with emu8086-web | Online 8086 guide</title>
-    <meta name="description" content="Run your first 8086 assembly program in emu8086-web. Learn to compile, inspect registers, step back, and understand EMU8086 compatibility and limits." />
+    <meta name="description" content="Learn to assemble, run and debug your first 8086 program in the browser. Inspect registers, print text and check which EMU8086 features are supported." />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Sergiu Lefter" />
     <link rel="canonical" href="https://emu8086.sergiulefter.com/guide/" />
@@ -45,8 +45,8 @@
     <main id="guide">
       <p class="eyebrow">Getting started</p>
       <h1>Your first 8086 program, in the browser.</h1>
-      <p class="lead">emu8086-web is a free Intel 8086 assembler, emulator and debugger. Write assembly, run it one instruction at a time, and watch the registers and memory change.</p>
-      <p>I built it to make the EMU8086-style workflow accessible from both Linux and MacOS, without installing Windows software, Wine or a virtual machine. It runs locally in your browser tab, with no account.</p>
+      <p class="lead">Use emu8086-web to assemble and run a short program, check the result in a CPU register and print a message on the screen.</p>
+      <p>Need EMU8086 for Linux or macOS? emu8086-web is a free browser-based alternative. You can follow this guide without installing Windows, Wine or a virtual machine.</p>
       <a class="open-button" href="../">Open emu8086-web <span aria-hidden="true">→</span></a>
 
       <nav class="contents" aria-label="On this page">
@@ -116,7 +116,7 @@ message <span class="t-dir">db</span> <span class="t-str">'Hello from emu8086-we
         <p>emu8086-web follows the EMU8086 4.08 workflow and supports EMU8086/MASM-style syntax for coursework programs. It is an independent implementation, not the original Windows application or a complete PC emulator.</p>
         <p>Supported features include COM programs, BIN and boot images, common DOS and BIOS services, macros, <code>LOCAL</code>, and the bundled <code>INCLUDE 'emu8086.inc'</code>. Include files from your computer are not loaded through that directive.</p>
         <p>EXE-style programs using constructs such as <code>.model</code>, <code>.data</code> and <code>.code</code>, graphics video modes other than 13h, file and disk services, and EMU8086 virtual devices are not supported. Check the <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/SUPPORT_MATRIX.md">support matrix</a> and <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/KNOWN_UI_DIFFERENCES.md">known differences</a> before relying on a feature.</p>
-        <p>The layout is designed for laptop and desktop screens, ideally 1366×768 or larger. The application is designed for modern browsers on Linux, Windows, macOS and ChromeOS; Chrome and Firefox on Linux are the tested reference platforms. This guide is readable on phones, but the emulator's window-based workspace is intended for a keyboard and a larger screen.</p>
+        <p>Use a modern browser on Linux, Windows, macOS or ChromeOS. We test on Chrome and Firefox on Linux. You can read this guide on a phone, but the emulator works best with a keyboard and a screen of at least 1366×768.</p>
       </section>
 
       <section id="questions">
