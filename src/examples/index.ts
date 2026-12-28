@@ -11,6 +11,8 @@ export interface Example {
   input?: string;
   /** Expected text on the emulator screen after a normal run (tests). */
   expectScreen?: string;
+  /** Runs until the user stops it. */
+  endless?: true;
   source: string;
 }
 
@@ -504,6 +506,48 @@ next:
     jge next
 
     ret
+`,
+  },
+  {
+    name: 'virtual device: traffic lights',
+    fileName: 'traffic.asm',
+    endless: true,
+    source: `; virtual device: a crossing with four traffic lights, controlled by port 4 (one word).
+; each road has three bits: green, yellow, red. a car waits unless its light is green.
+#start=traffic_lights.exe#
+
+org 100h
+
+start:
+    mov si, offset plan
+next:
+    mov ax, [si]        ; switch the lights
+    out 4, ax
+
+    mov cx, [si+2]      ; wait CX:DX microseconds
+    mov dx, [si+4]
+    mov ah, 86h
+    int 15h
+
+    add si, 6           ; next row of the plan
+    cmp si, offset plan_end
+    jb next
+    jmp start           ; runs until you press stop
+
+; how long to keep the lights:
+;   4 seconds = 4000000 = 003D0900h
+;   1 second  = 1000000 = 000F4240h
+
+;    left, top, right, bottom: 3 bits each
+plan dw 001001001001b, 000Fh, 4240h     ; all red
+     dw 010001010001b, 000Fh, 4240h     ; left and right: yellow
+     dw 100001100001b, 003Dh, 0900h     ;                 green
+     dw 010001010001b, 000Fh, 4240h     ;                 yellow
+     dw 001001001001b, 000Fh, 4240h     ; all red
+     dw 001010001010b, 000Fh, 4240h     ; top and bottom: yellow
+     dw 001100001100b, 003Dh, 0900h     ;                 green
+     dw 001010001010b, 000Fh, 4240h     ;                 yellow
+plan_end:
 `,
   },
 ];

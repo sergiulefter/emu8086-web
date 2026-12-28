@@ -137,7 +137,8 @@ is closed.
 | Device | Ports | Behaviour |
 |---|---|---|
 | `LED_Display.exe` | 199–200 | shows the word in port 199 as a signed number with five digits |
-| `Traffic_Lights.exe`, `Simple.exe`, `Printer.exe`, `VGA_STATE.exe`, `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
+| `Traffic_Lights.exe` | 4–5 | a crossing with a red, yellow and green light on each road (bits 0–2 bottom, 3–5 right, 6–8 top, 9–11 left). The cars move by themselves and wait unless their light is green |
+| `Simple.exe`, `Printer.exe`, `VGA_STATE.exe`, `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
 
 Each time a program uses a port of an open device, the instruction limit of a Run starts again, so a loop that waits
 for a device keeps running.

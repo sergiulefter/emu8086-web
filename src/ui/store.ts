@@ -124,6 +124,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     find: center(400, 170),
     confirm: center(360, 170),
     led: { x: Math.max(10, vw - 179), y: 12, w: 167, h: 104 },
+    traffic: { x: Math.max(10, vw - 239), y: 122, w: 227, h: 288 },
   };
 }
 
@@ -153,17 +154,18 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   find: 'find',
   confirm: 'message',
   led: 'LED display',
+  traffic: 'Traffic Lights',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
-  'led',
+  'led', 'traffic',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii', 'led']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic']);
 
 function loadJson<T>(key: string): T | null {
   try {

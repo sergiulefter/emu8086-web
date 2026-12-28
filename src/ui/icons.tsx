@@ -234,6 +234,14 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       {['#0f0', '#00d828', '#00b050', '#008878', '#0060a0', '#0038c8', '#00f'].map((c, i) => <rect key={c} x={1 + i * 2} y="3" width="2" height="10" fill={c} />)}
     </Win>
   ),
+  appTraffic: () => (
+    <Win>
+      <rect x="4" width="8" height="16" fill="#000" />
+      <path d="M7 1h2v1h1v2H9v1H7V4H6V2h1z" fill="#f00" />
+      <path d="M7 6h2v1h1v2H9v1H7V9H6V7h1z" fill="#ff0" />
+      <path d="M7 11h2v1h1v2H9v1H7v-1H6v-2h1z" fill="#0f0" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

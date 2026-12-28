@@ -458,6 +458,16 @@ input.sunken:read-only { background: #fff; }
 .device-led .minus.on { background: #0f0; }
 .device-led .caption { position: absolute; left: 0; right: 0; top: 41px; padding-left: 8px; text-align: center; color: #c0c0c0;
   font: 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
+.device-traffic { flex: 1 1 auto; position: relative; overflow: hidden; background: #000; }
+.device-traffic svg { position: absolute; left: 3px; top: 4px; }
+.device-traffic text { font: 14px 'IBM VGA 8x14', monospace; fill: #ff0; }
+.device-traffic .bits { position: absolute; left: 20px; top: 199px; width: 184px; height: 39px; padding-top: 4px;
+  background: #fff; color: #646464; text-align: center; font: 14px/15px 'IBM VGA 8x14', monospace; }
+.device-traffic .unused { color: #aaa; }
+.device-traffic .on { color: #f00; }
+.device-traffic .off { color: #00f; }
+.device-traffic .caption { position: absolute; left: 0; right: 0; top: 239px; text-align: center; color: #fff;
+  font: bold 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
 
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }

@@ -3,7 +3,7 @@ import { assemble } from '../../src/assembler/assembler';
 import { Machine } from '../../src/debug/machine';
 import { EXAMPLES, TEMPLATES } from '../../src/examples';
 
-describe('bundled examples assemble and run to a normal exit', () => {
+describe('bundled examples assemble and run to a normal exit, or without an end', () => {
   for (const ex of EXAMPLES) {
     it(ex.name, () => {
       const r = assemble(ex.source);
@@ -22,7 +22,7 @@ describe('bundled examples assemble and run to a normal exit', () => {
           m.env.pushKey(k.charCodeAt(0), 0);
         }
       }
-      expect(stop?.reason).toBe('exit');
+      expect(stop?.reason).toBe(ex.endless ? undefined : 'exit');
       if (ex.expectScreen !== undefined) expect(m.env.screen.text()).toBe(ex.expectScreen);
     });
   }
