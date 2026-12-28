@@ -550,6 +550,29 @@ plan dw 001001001001b, 000Fh, 4240h     ; all red
 plan_end:
 `,
   },
+  {
+    name: 'virtual device: Simple.exe',
+    fileName: 'simple.asm',
+    endless: true,
+    source: `; virtual device: boxes for typing numbers into ports 110 (one byte) and 112 (one word).
+; type a number from 0 to 255 in the first box: the last box shows its square.
+#start=simple.exe#
+
+org 100h
+
+next:
+    in al, 110          ; the number that was typed
+    mul al              ; AX = AL * AL
+    out 112, ax         ; show the square
+
+    mov cx, 0           ; wait 50000 microseconds = 0000C350h
+    mov dx, 0C350h
+    mov ah, 86h
+    int 15h
+
+    jmp next            ; runs until you press stop
+`,
+  },
 ];
 
 export const TEMPLATES = {

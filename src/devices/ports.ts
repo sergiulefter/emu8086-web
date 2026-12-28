@@ -50,6 +50,12 @@ export class Ports implements PortBus {
     if (word) this.write(port + 1, value >> 8);
   }
 
+  /** Writes a value from outside the program (a virtual device); Step Back does not undo it. */
+  set(port: number, value: number, word: boolean): void {
+    this.bytes[port & 0xffff] = value;
+    if (word) this.bytes[(port + 1) & 0xffff] = value >> 8;
+  }
+
   /** Reverts the writes of one instruction. */
   undo(journal: number[]): void {
     for (let i = journal.length - 2; i >= 0; i -= 2) this.bytes[journal[i]] = journal[i + 1];

@@ -469,6 +469,19 @@ input.sunken:read-only { background: #fff; }
 .device-traffic .caption { position: absolute; left: 0; right: 0; top: 239px; text-align: center; color: #fff;
   font: bold 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
 
+.device-simple { flex: 1 1 auto; position: relative; background: var(--face); font: 11px/13px 'Microsoft Sans Serif', Tahoma, 'DejaVu Sans', sans-serif; }
+.device-simple > * { position: absolute; white-space: nowrap; }
+.device-simple i { left: 26px; top: 2px; font: italic 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
+.device-simple b { left: 11px; }
+.device-simple span { left: 11px; top: 85px; width: 210px; height: 15px; padding-left: 4px; border: 1px solid #646464; }
+.device-simple input { height: 22px; font: 14px 'IBM VGA 8x14', monospace; }
+.device-simple .write { left: 193px; width: 71px; }
+.device-simple .read { left: 176px; width: 88px; color: #6d6d6d; }
+.device-simple .large { color: #f00; }
+.device-simple input[aria-label^='write byte'] { top: 22px; }
+.device-simple input[aria-label^='write word'] { top: 54px; }
+.device-simple input[aria-label^='read byte'] { top: 110px; }
+.device-simple input[aria-label^='read word'] { top: 138px; }
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

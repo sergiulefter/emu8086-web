@@ -1,6 +1,6 @@
 // Virtual devices: windows that a program controls with IN and OUT, opened by #start= or from the menu.
 import { expect, test, type Page } from '@playwright/test';
-import { freshApp, pasteSource, step } from './helpers';
+import { freshApp, pasteSource, reg, step } from './helpers';
 import { EXAMPLES } from '../../src/examples';
 
 test.beforeEach(async ({ page }) => freshApp(page));
@@ -83,6 +83,58 @@ test('traffic lights: the example switches the lights while it runs', async ({ p
   // the green lights stay on for four seconds
   await expect(bits).toHaveAttribute('aria-label', 'bottom: red; right: green; top: red; left: green', { timeout: 20_000 });
   await expect(bits).toHaveAttribute('aria-label', 'bottom: green; right: red; top: green; left: red', { timeout: 20_000 });
+});
+
+test('simple i/o: the boxes write and show ports 110 and 112', async ({ page }) => {
+  await pasteSource(page, '#start=simple.exe#\n#make_bin#\nin al, 110\nmov bx, ax\nin ax, 112\nmov ax, 0A7h\nout 110, al\nmov ax, 1234h\nout 112, ax\nhlt');
+  await emulate(page);
+  const simple = page.locator('[data-win=simple]');
+  await expect(simple.locator('.ttext')).toHaveText('simple io test');
+  expect(await simple.locator('.device-simple').evaluate((el) => [el.clientWidth, el.clientHeight])).toEqual([270, 165]);
+  const writeByte = simple.getByLabel('write byte to port 110');
+  const writeWord = simple.getByLabel('write word to port 112');
+  const readByte = simple.getByLabel('read byte from port 110');
+  const readWord = simple.getByLabel('read word from port 112');
+  await expect(readByte).toHaveValue('0h');
+  await expect(readWord).toHaveValue('0h');
+
+  // the program reads what the user types
+  await writeByte.pressSequentially('5Ch');
+  await expect(readByte).toHaveValue('5Ch');
+  await writeWord.pressSequentially('300');
+  await expect(readWord).toHaveValue('12Ch');
+  await step(page, 2);
+  expect(await reg(page, 'BL')).toBe('5C');
+  await step(page, 1);
+  expect([await reg(page, 'AH'), await reg(page, 'AL')]).toEqual(['01', '2C']);
+
+  // and the user sees what the program writes; Enter writes the typed number again
+  await step(page, 4);
+  await expect(readByte).toHaveValue('A7h');
+  await expect(readWord).toHaveValue('1234h');
+  await expect(writeByte).toHaveValue('5Ch');
+  await writeByte.press('Enter');
+  await expect(readByte).toHaveValue('5Ch');
+
+  // too large: red and cut to a byte; more than 32 bits: a message, and the box is empty again
+  await writeByte.fill('300');
+  await expect(readByte).toHaveValue('2Ch');
+  await expect(writeByte).toHaveCSS('color', 'rgb(255, 0, 0)');
+  await writeByte.fill('9999999999');
+  await expect(page.locator('[data-win=message]')).toContainText('Overflow: 9999999999');
+  await expect(writeByte).toHaveValue('');
+  await expect(readByte).toHaveValue('0h');
+});
+
+test('simple i/o: the example squares the typed number', async ({ page }) => {
+  await pasteSource(page, example('simple.asm'));
+  await emulate(page);
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  const simple = page.locator('[data-win=simple]');
+  await simple.getByLabel('write byte to port 110').pressSequentially('12');
+  await expect(simple.getByLabel('read word from port 112')).toHaveValue('90h');
+  await simple.getByLabel('write byte to port 110').fill('255');
+  await expect(simple.getByLabel('read word from port 112')).toHaveValue('FE01h');
 });
 
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {

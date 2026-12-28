@@ -106,7 +106,7 @@ a `.asm` file on the editor opens it. Implemented.
 | view | extended value viewer, stack, variables, memory, symbol table, listing, original source code, options, flags, lexical flag analyzer, ascii codes, emulator screen | Open the corresponding windows | — | — | BIN | implemented |
 | view | arithmetic & logical unit | — | — | — | BIN | disabled |
 | external | start debug.exe / command prompt / run (external) | Not possible from a browser | — | (F12) | BIN | disabled |
-| virtual devices | LED_Display.exe, Printer.exe, Robot.exe, Simple.exe, Stepper_motor.exe, Thermometer.exe, Traffic_Lights.exe, VGA_STATE.exe | The EMU8086 4.08 device list. LED_Display.exe and Traffic_Lights.exe open the window of the device; the others are not supported yet | — | — | BIN, D-TUT12 | LED display and traffic lights implemented (E2E); others disabled |
+| virtual devices | LED_Display.exe, Printer.exe, Robot.exe, Simple.exe, Stepper_motor.exe, Thermometer.exe, Traffic_Lights.exe, VGA_STATE.exe | The EMU8086 4.08 device list. LED_Display.exe, Simple.exe and Traffic_Lights.exe open the window of the device; the others are not supported yet | — | — | BIN, D-TUT12 | LED display, simple i/o and traffic lights implemented (E2E); others disabled |
 | virtual drive | boot from virtual floppy, write boot sector, write .bin to floppy, create new floppy drive | — | — | — | BIN | disabled |
 | help | documentation and tutorials / check for an update... / about... | As in the editor | — | F1 | BIN | implemented |
 

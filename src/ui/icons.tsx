@@ -242,6 +242,7 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       <path d="M7 11h2v1h1v2H9v1H7v-1H6v-2h1z" fill="#0f0" />
     </Win>
   ),
+  appSimple: () => <Win><Bands colors={['#00f', '#2000e0', '#4000c0', '#6000a0', '#800080', '#a00060', '#c00040', '#f00']} /></Win>,
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

@@ -4,6 +4,7 @@ import { assemble } from '../../src/assembler/assembler';
 import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/debug/session';
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
+import { looksTooLarge, typedNumber } from '../../src/devices/virtual/simple';
 import { TrafficCars, lights } from '../../src/devices/virtual/traffic';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts } from '../../src/devices/virtual/list';
 
@@ -95,6 +96,42 @@ describe('traffic lights', () => {
     const seen: string[] = [];
     for (let i = 0; i < 120; i++) seen.push(`${drive(cars, set(0o4444), 1).bottom} ${cars.at.top} ${cars.at.left}`);
     expect(seen).toContain('187 -3 -13');
+  });
+});
+
+describe('simple i/o', () => {
+  /** The byte that EMU8086 wrote to port 110 for each text. */
+  const MEASURED: [string, number][] = [
+    ['12', 0x0c], ['0A7h', 0xa7], ['A7h', 0xa7], ['A7', 0], ['0x1F', 0x1f], ['0X1f', 0x1f], ['0x', 0], ['0x1Fh', 0], ['255', 0xff],
+    ['256', 0], ['300', 0x2c], ['1FFh', 0xff], ['-1', 0xff], ['1.5', 2], ['2.5', 2], ['1e2', 0x64], ['1e2h', 0xe2], ['1 2', 0x0c],
+    [' 7', 7], ['&HFF', 0xff], ['&hff', 0xff], ['&O17', 0x0f], ['12abc', 0x0c], ['101b', 0x65], ['h', 0], ['', 0], ['+5', 5],
+    ['2147483647', 0xff], ['-40000', 0xc0], ['.', 0], ['FFFFFFFFh', 0xff], ['1FFFFFFFFh', 0xff], ['0x123456789', 0x89],
+  ];
+  /** The same for the word in port 112. */
+  const MEASURED_WORDS: [string, number][] = [
+    ['4660', 0x1234], ['1234h', 0x1234], ['0xABCD', 0xabcd], ['65535', 0xffff], ['65536', 0], ['70000', 0x1170], ['12345h', 0x2345],
+    ['-1', 0xffff], ['-32768', 0x8000], ['8000h', 0x8000], ['1e5', 0x86a0], ['FFFFFFFFFFh', 0xffff], ['', 0],
+  ];
+
+  it('reads the typed numbers as EMU8086 does', () => {
+    const ports = new Ports();
+    for (const [text, byte] of MEASURED) {
+      ports.set(110, typedNumber(text)!, false);
+      expect([text, ports.read8(110)]).toEqual([text, byte]);
+    }
+    for (const [text, word] of MEASURED_WORDS) {
+      ports.set(112, typedNumber(text)!, true);
+      expect([text, ports.read16(112)]).toEqual([text, word]);
+    }
+    expect(ports.read8(111)).toBe(0);
+    for (const text of ['2147483648', '9999999999', '99999999999']) expect(typedNumber(text)).toBeNull();
+  });
+
+  it('marks numbers that do not fit', () => {
+    expect(looksTooLarge('255', 0xff)).toBe(false);
+    expect(looksTooLarge('256', 0xff)).toBe(true);
+    expect(looksTooLarge('1FFh', 0xff)).toBe(false);
+    expect(looksTooLarge('65536', 0xffff)).toBe(true);
   });
 });
 
