@@ -61,4 +61,6 @@ export interface AssembleResult {
   binf: Record<string, number>;
   /** #MEM entries in source order; separate from the executable image. */
   memoryPresets: MemoryPreset[];
+  /** Virtual device programs named by `#start=…#`, in source order. */
+  devices: string[];
 }

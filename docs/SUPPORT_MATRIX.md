@@ -51,7 +51,8 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | `#make_com#`, `#make_bin#`, `#make_boot#`, `#LOAD_SEGMENT=…#`, `#LOAD_OFFSET=…#`, `#CS=…#` … `#SP=…#`, `#AX=…#`, `#AL=…#` … | supported |
 | `#MEM=address,bytes-address,bytes#` | supported for BIN/boot: physical or segment:offset addresses, hexadecimal byte strings; reapplied on reset/reload |
 | `#make_exe#`, `.MODEL`, `.DATA`, `.CODE`, `.STACK`, `SEGMENT/ENDS`, `LABEL`, `EXTRN/PUBLIC`, `DQ`, `DT` | explicit "not supported" diagnostic |
-| `#fasm#`, `#masm#`, `#start=…#` | warning, ignored |
+| `#start=program.exe#` | opens a virtual device when the program is loaded, see "Virtual devices" below. As in EMU8086 the case does not matter, `.exe` is required, several lines open several devices, an unknown name shows "cannot start this device", and a line without the closing `#` is ignored |
+| `#fasm#`, `#masm#` | warning, ignored |
 
 `.RADIX` starts at decimal for each assembly and affects subsequent unsuffixed literals, including data,
 expressions and addresses. Base selectors themselves use decimal unless explicitly suffixed. EMU8086's
@@ -128,3 +129,17 @@ Compared with EMU8086 4.08. Each of the 65536 ports is a byte that keeps the las
 what `OUT` wrote, a word covers two ports (low byte first), and a port nobody has written reads 0. Step back restores
 the ports. Reset and loading another program keep them, as in EMU8086; reloading the page clears them. Every `IN`
 and `OUT` is logged in the debug window.
+
+## Virtual devices
+Open a device with `#start=program.exe#` or from **virtual devices** in the emulator. It stays open when the emulator
+is closed.
+
+| Device | Ports | Behaviour |
+|---|---|---|
+| `LED_Display.exe` | 199–200 | shows the word in port 199 as a signed number with five digits |
+| `Traffic_Lights.exe`, `Simple.exe`, `Printer.exe`, `VGA_STATE.exe`, `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
+
+Each time a program uses a port of an open device, the instruction limit of a Run starts again, so a loop that waits
+for a device keeps running.
+
+Devices that you write yourself as Windows programs, and hardware interrupts (`c:\emu8086.hw`), cannot work in a browser.

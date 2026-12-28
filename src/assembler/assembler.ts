@@ -203,6 +203,7 @@ class Assembler {
     return net > 0 ? size : 0;
   }
   binf: Record<string, number> = {};
+  private readonly devices: string[] = [];
 
   constructor(source: string, includes: IncludeFiles) {
     const pre = preprocess(source, includes);
@@ -330,7 +331,14 @@ class Assembler {
       this.binf[key] = parseInt(v, 16) & 0xffff;
       return;
     }
-    if (key === 'FASM' || key === 'MASM' || key === 'START') {
+    if (key === 'START') {
+      // EMU8086 starts the device when the program is loaded, and ignores the line without its closing #
+      const device = /^#[^=]*=([^#]*)#/.exec(trimmed)?.[1].trim();
+      if (device === undefined) this.warn('#start=...#: the closing # is missing, so the line is ignored', line, col, trimmed.length);
+      else if (device && !this.devices.includes(device)) this.devices.push(device);
+      return;
+    }
+    if (key === 'FASM' || key === 'MASM') {
       this.warn(`#${m[1]}# is not supported by emu8086-web and is ignored`, line, col, trimmed.length);
       return;
     }
@@ -715,6 +723,7 @@ class Assembler {
       symbols,
       notes: this.notes,
       binf: this.binf,
+      devices: this.devices,
       memoryPresets: this.memoryPresets,
     } as AssembleResult;
   }

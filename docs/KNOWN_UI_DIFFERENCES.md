@@ -19,8 +19,7 @@ explicit message. Nothing is faked.
   an addition. It replaces EMU8086's separate "waiting for input" panel.
 - **Keyboard buffer indicator** shows `n/15`, the real BIOS ring-buffer capacity. EMU8086 shows `n/16`.
 - **Examples**: the example set is original (hello, add/subtract, sum, compare, bases, palindrome, simple i/o, video
-  memory, graphics). EMU8086's own examples are proprietary and are not bundled. The traffic lights, LED and stepper motor
-  examples are omitted because they need virtual devices.
+  memory, graphics, virtual devices). EMU8086's own examples are proprietary and are not bundled.
 - **Icons and artwork** are original drawings that keep EMU8086's motifs, colours and pixel style. EMU8086 icons are
   not copied: for example, the chip icons say `86`.
 - **Options dialog** offers step delay, instruction limit per run, auto-show screen, screen font and window layout.
@@ -33,7 +32,7 @@ explicit message. Nothing is faked.
   version is always current. `.RADIX` and `#MEM` use source directives and the existing editor/emulator views;
   no feature-specific controls have been added. See `research/EMU8086_DIRECTIVE_UI_RESEARCH.md`.
 - **Menus** list the same items as EMU8086 4.08. Items that cannot work in a browser are greyed out with a tooltip:
-  keystroke macros, fasm, set output directory, the virtual devices and the virtual drive. The file menu has no
+  keystroke macros, fasm, set output directory, most virtual devices and the virtual drive. The file menu has no
   recent-files list and no exit item.
 - **Fonts**: IBM VGA 8×14 stands in for the Windows "Terminal" font (cut to 8×12 in the ascii codes window, where
   some glyphs differ by a few pixels), and IBM VGA 9×16 is used for the screen (int10h.org, CC BY-SA 4.0).
@@ -47,7 +46,7 @@ explicit message. Nothing is faked.
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
   printer (INT 17h, INT 21h/05h).
-- Virtual devices, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
+- Virtual devices other than the LED display, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
@@ -88,8 +87,10 @@ explicit message. Nothing is faked.
 - INT 33h function 0 returns 2 mouse buttons in BX, where EMU8086 returns the number of buttons Windows reports.
 - In video mode 13h the **change font** button is greyed out, no cursor is drawn, and **clear screen** sets every
   pixel to colour 0.
+- **Virtual devices** are drawn by us with the size, colours and behaviour of EMU8086's. EMU8086's devices look at
+  their port only every 20 to 300 ms and miss what is written in between; here they react to every `OUT` at once.
 - Step Back does not undo external events: keys typed, mouse movement, *clear screen*, or edits made in the register,
   memory, flags and variables windows. History holds 50 000 steps.
 - Each Run is limited to 5 000 000 instructions by default, counted from the last time the program read the mouse
-  (configurable in options, or unlimited). EMU8086 has no such limit; the limit keeps runaway loops from running indefinitely.
+  or used a virtual device (configurable in options, or unlimited). EMU8086 has no such limit; the limit keeps runaway loops from running indefinitely.
 - Window positions are not pixel-identical to EMU8086. Default sizes are chosen for 1366×768 and 1440×900.

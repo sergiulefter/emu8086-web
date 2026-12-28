@@ -48,7 +48,7 @@ export class EmulatorSession {
   instructionLimit = 5_000_000;
   /** Instructions executed by the current Run. */
   runCount = 0;
-  /** `runCount` when the program last read the mouse; the limit counts from here. */
+  /** `runCount` when the program last read the mouse or used a virtual device; the limit counts from here. */
   private limitStart = 0;
   /** Register values before the last user action, to highlight changes. */
   previous: Record<RegisterName, number> | null = null;
@@ -204,7 +204,7 @@ export class EmulatorSession {
     const limit = this.instructionLimit > 0 ? this.instructionLimit - (this.runCount - this.limitStart) : Infinity;
     const batch = this.stepDelay > 0 ? 1 : Math.min(limit, 2_000_000);
     const deadline = this.scheduler.now() + 12;
-    const mouseReads = m.env.mouse.reads;
+    const uses = m.env.mouse.reads + m.ports.deviceUses;
     let executed = 0;
     let outcome: ReturnType<Machine['run']> | null = null;
     // Untimed batches check the run-until target per instruction.
@@ -236,7 +236,7 @@ export class EmulatorSession {
       executed = outcome.count;
     }
     this.runCount += executed;
-    if (m.env.mouse.reads !== mouseReads) this.limitStart = this.runCount;
+    if (m.env.mouse.reads + m.ports.deviceUses !== uses) this.limitStart = this.runCount;
     if (outcome?.stop) {
       this.running = false;
       this.emit({ kind: 'stop', stop: outcome.stop });

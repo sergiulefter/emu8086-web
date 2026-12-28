@@ -13,6 +13,7 @@ import {
 } from './windows/ToolWindows';
 import { AboutDialog, ConfirmDialog, GotoDialog, MessageDialog, OptionsDialog, StatusDialog, TemplateDialog } from './windows/Dialogs';
 import { AsciiWindow, CalculatorWindow, ConvertorWindow, DebugLogWindow } from './windows/Utilities';
+import { LedDisplayWindow } from './windows/devices/LedDisplay';
 
 const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   editor: () => <Icons.appEditor />,
@@ -28,6 +29,7 @@ const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   convertor: () => <Icons.appConvertor />,
   ascii: () => <Icons.appAscii />,
   debug: () => <Icons.appDebug />,
+  led: () => <Icons.appLed />,
 };
 
 /** EMU8086 hotkeys (function keys are captured so the browser does not reload/help/fullscreen). */
@@ -99,6 +101,7 @@ export function App() {
         <CalculatorWindow />
         <ConvertorWindow />
         <AsciiWindow />
+        <LedDisplayWindow />
         <StatusDialog />
         <TemplateDialog />
         <GotoDialog />

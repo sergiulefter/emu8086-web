@@ -451,6 +451,14 @@ input.sunken:read-only { background: #fff; }
 .ascii-cell .ch { color: #000; }
 .ascii-cell .name { color: #ff0000; }
 
+/* virtual devices: client areas have the size of EMU8086 4.08's device windows */
+.device-led { flex: 1 1 auto; position: relative; background: #000; }
+.device-led .digits { position: absolute; left: 21px; top: 8px; display: flex; gap: 12px; }
+.device-led .minus { align-self: center; width: 8px; height: 3px; margin-right: -2px; }
+.device-led .minus.on { background: #0f0; }
+.device-led .caption { position: absolute; left: 0; right: 0; top: 41px; padding-left: 8px; text-align: center; color: #c0c0c0;
+  font: 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
+
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

@@ -11,11 +11,12 @@ import { EmulatorSession, type SessionEvent } from '../debug/session';
 import { hex4 } from '../debug/machine';
 import { physical } from '../cpu/memory';
 import { displayedRange } from '../devices/vga/mode13';
+import { VIRTUAL_DEVICES, deviceByProgram, devicePorts, type DeviceId } from '../devices/virtual/list';
 
 export type WinId =
   | 'editor' | 'emulator' | 'screen' | 'source' | 'viewer' | 'flags' | 'stack' | 'vars' | 'debug'
   | 'memory' | 'calculator' | 'convertor' | 'ascii' | 'options' | 'about' | 'status'
-  | 'message' | 'symbols' | 'listing' | 'template' | 'lexflags' | 'goto' | 'find' | 'confirm';
+  | 'message' | 'symbols' | 'listing' | 'template' | 'lexflags' | 'goto' | 'find' | 'confirm' | DeviceId;
 
 export interface Win {
   id: WinId;
@@ -122,6 +123,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     goto: center(300, 140),
     find: center(400, 170),
     confirm: center(360, 170),
+    led: { x: Math.max(10, vw - 179), y: 12, w: 167, h: 104 },
   };
 }
 
@@ -150,16 +152,18 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   goto: 'go to line',
   find: 'find',
   confirm: 'message',
+  led: 'LED display',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
+  'led',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'led']);
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -270,6 +274,7 @@ export class AppStore {
     const w = this.wins[id];
     w.open = true;
     w.minimized = false;
+    this.session.machine.ports.connect(devicePorts(id), true);
     this.focus(id);
   }
 
@@ -288,6 +293,7 @@ export class AppStore {
 
   close(id: WinId): void {
     if (id === 'emulator') this.session.stop();
+    this.session.machine.ports.connect(devicePorts(id), false);
     const w = this.wins[id];
     w.open = false;
     w.minimized = false;
@@ -486,7 +492,27 @@ export class AppStore {
     this.focus('source');
     this.open('emulator');
     if (this.wins.message.open) this.close('message');
+    this.startDevices(result.devices);
     return true;
+  }
+
+  /** Opens the virtual devices a program names with `#start=…#`, above the emulator, which stays the active window. */
+  private startDevices(programs: string[]): void {
+    const unknown: string[] = [];
+    for (const program of programs) {
+      const id = deviceByProgram(program);
+      if (id) this.open(id);
+      else unknown.push(`#start=${program}#`);
+    }
+    this.active = 'emulator';
+    this.emit();
+    if (unknown.length) {
+      const available = VIRTUAL_DEVICES.filter((d) => d.id).map((d) => d.program).join(', ');
+      this.showMessage({
+        title: 'message', icon: 'info',
+        text: `${unknown.join('\n')}\ncannot start this device.\n\navailable: ${available}`,
+      });
+    }
   }
 
   // ------------------------------------------------------------ emulator

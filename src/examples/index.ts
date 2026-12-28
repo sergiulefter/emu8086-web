@@ -479,6 +479,33 @@ exit:
 help db 'left button draws, any key exits$'
 `,
   },
+  {
+    name: 'virtual device: LED display',
+    fileName: 'led.asm',
+    source: `; virtual device: the LED display shows the signed number in port 199 (one word).
+; the next line opens it. it is also in the "virtual devices" menu of the emulator.
+#start=led_display.exe#
+
+org 100h
+
+    mov ax, 10          ; count down from 10 to -10
+next:
+    out 199, ax         ; show AX
+
+    push ax
+    mov cx, 7           ; wait half a second:
+    mov dx, 0A120h      ; CX:DX = 0007A120h = 500000 microseconds
+    mov ah, 86h
+    int 15h
+    pop ax
+
+    dec ax
+    cmp ax, -10
+    jge next
+
+    ret
+`,
+  },
 ];
 
 export const TEMPLATES = {

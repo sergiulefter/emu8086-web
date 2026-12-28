@@ -228,6 +228,12 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
     </Win>
   ),
   appDebug: () => <Win><Bands colors={['#f00', '#d80000', '#b00000', '#880000', '#600000', '#380000', '#100000']} /></Win>,
+  appLed: () => (
+    <Win>
+      <rect y="2" width="16" height="12" fill="#000" />
+      {['#0f0', '#00d828', '#00b050', '#008878', '#0060a0', '#0038c8', '#00f'].map((c, i) => <rect key={c} x={1 + i * 2} y="3" width="2" height="10" fill={c} />)}
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

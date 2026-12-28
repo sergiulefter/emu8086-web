@@ -16,6 +16,17 @@ export class Ports implements PortBus {
   journal: number[] | null = null;
   /** Receives a line for each IN and OUT of the program (debug window). */
   log: ((line: string) => void) | null = null;
+  /** Number of times the program has used a port of an open virtual device. */
+  deviceUses = 0;
+  private readonly connected = new Set<number>();
+
+  /** Called when a virtual device is opened or closed. */
+  connect(ports: readonly number[], open: boolean): void {
+    for (const p of ports) {
+      if (open) this.connected.add(p);
+      else this.connected.delete(p);
+    }
+  }
 
   read8(port: number): number {
     return this.bytes[port & 0xffff];
@@ -26,12 +37,14 @@ export class Ports implements PortBus {
   }
 
   input(port: number, word: boolean): number {
+    if (this.connected.has(port)) this.deviceUses++;
     const v = word ? this.read16(port) : this.read8(port);
     this.log?.(`IN ${word ? 'AX' : 'AL'}, port ${portName(port)}: ${v.toString(16).toUpperCase()}h`);
     return v;
   }
 
   output(port: number, value: number, word: boolean): void {
+    if (this.connected.has(port)) this.deviceUses++;
     this.log?.(`OUT port ${portName(port)}, ${value.toString(16).toUpperCase()}h (${word ? 'word' : 'byte'})`);
     this.write(port, value);
     if (word) this.write(port + 1, value >> 8);

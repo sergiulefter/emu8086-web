@@ -9,6 +9,7 @@ import { EXAMPLES } from '../../examples';
 import { physical } from '../../cpu/memory';
 import { hex4 } from '../../debug/machine';
 import { CONTROL_NAMES, CP437 } from '../../devices/vga/textmode';
+import { VIRTUAL_DEVICES } from '../../devices/virtual/list';
 import { REGISTER_ORDER, type RegisterName } from '../../debug/session';
 import { AX, BP, BX, CX, DI, DX, SI, SP } from '../../cpu/cpu';
 import { loadExecutableFile } from '../loadExecutable';
@@ -126,9 +127,9 @@ function emulatorMenus(): MenuDef[] {
     },
     {
       label: 'virtual devices',
-      // the device programs EMU8086 4.08 lists; none of them runs in the browser version
-      items: ['LED_Display.exe', 'Printer.exe', 'Robot.exe', 'Simple.exe', 'Stepper_motor.exe', 'Thermometer.exe', 'Traffic_Lights.exe', 'VGA_STATE.exe']
-        .map((label): MenuEntry => ({ label, disabled: true, title: 'virtual devices are not available in the browser version' })),
+      items: VIRTUAL_DEVICES.map(({ program, id }): MenuEntry => (id
+        ? { label: program, action: () => store.open(id) }
+        : { label: program, disabled: true, title: 'this device is not supported yet' })),
     },
     {
       label: 'virtual drive',
