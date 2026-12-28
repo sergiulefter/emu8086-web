@@ -13,6 +13,7 @@ import { physical } from '../cpu/memory';
 import { displayedRange } from '../devices/vga/mode13';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts, type DeviceId } from '../devices/virtual/list';
 import { Printer } from '../devices/virtual/printer';
+import { VgaState } from '../devices/virtual/vgaState';
 import { beep } from './sound';
 
 export type WinId =
@@ -130,6 +131,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     simple: { x: Math.max(10, vw - 284), y: 422, w: 272, h: 197 },
     // 33 characters fit on a line, as in EMU8086, beside the scroll bar
     printer: { x: Math.max(10, vw - 298), y: 122, w: 286, h: 372 },
+    vga: { x: Math.max(10, vw - 172), y: 62, w: 160, h: 48 },
   };
 }
 
@@ -162,17 +164,18 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   traffic: 'Traffic Lights',
   simple: 'simple io test',
   printer: 'printer emulation',
+  vga: 'VGA STATE',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
-  'led', 'traffic', 'simple', 'printer',
+  'led', 'traffic', 'simple', 'printer', 'vga',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga']);
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -229,8 +232,8 @@ export class AppStore {
   /** The source text that the loaded program was assembled from. */
   loadedSource = '';
   bookmarks: number[] = [];
-  /** The printer, while its window is open. */
-  printer: Printer | null = null;
+  /** Virtual devices that do something by themselves, while their windows are open. */
+  readonly devices: { printer?: Printer; vga?: VgaState } = {};
 
   constructor() {
     const layout = defaultLayout();
@@ -243,8 +246,9 @@ export class AppStore {
       const size = s && !FIXED_SIZE.has(id) ? { w: s.w, h: s.h } : {};
       const g = { ...layout[id], ...(s ? { x: s.x, y: s.y, ...size } : {}) } as Win;
       // keep restored windows reachable
-      g.w = Math.min(Math.max(g.w ?? 200, 160), Math.max(vw, 320));
-      g.h = Math.min(Math.max(g.h ?? 120, 80), Math.max(vh, 240));
+      const min = FIXED_SIZE.has(id) ? { w: 0, h: 0 } : { w: 160, h: 80 };
+      g.w = Math.min(Math.max(g.w ?? 200, min.w), Math.max(vw, 320));
+      g.h = Math.min(Math.max(g.h ?? 120, min.h), Math.max(vh, 240));
       g.x = Math.min(Math.max(g.x ?? 10, -g.w + 80), vw - 80);
       g.y = Math.min(Math.max(g.y ?? 10, 0), vh - 30);
       this.wins[id] = { ...g, id, z: 1, open: id === 'editor', minimized: false, maximized: false };
@@ -285,10 +289,7 @@ export class AppStore {
     const w = this.wins[id];
     w.open = true;
     w.minimized = false;
-    const { ports } = this.session.machine;
-    ports.connect(devicePorts(id), true);
-    // borders and scroll bar of the paper take 21 pixels, a character 8
-    if (id === 'printer') this.printer ??= new Printer(ports, () => Math.max(1, Math.floor((w.w - 21) / 8)), () => beep(300, 20));
+    this.connectDevice(id);
     this.focus(id);
   }
 
@@ -307,11 +308,7 @@ export class AppStore {
 
   close(id: WinId): void {
     if (id === 'emulator') this.session.stop();
-    this.session.machine.ports.connect(devicePorts(id), false);
-    if (id === 'printer') {
-      this.printer?.close();
-      this.printer = null;
-    }
+    this.disconnectDevice(id);
     const w = this.wins[id];
     w.open = false;
     w.minimized = false;
@@ -512,6 +509,26 @@ export class AppStore {
     if (this.wins.message.open) this.close('message');
     this.startDevices(result.devices);
     return true;
+  }
+
+  private connectDevice(id: WinId): void {
+    const { ports } = this.session.machine;
+    const { devices } = this;
+    ports.connect(devicePorts(id), true);
+    if (id === 'printer') {
+      // borders and scroll bar of the paper take 21 pixels, a character 8
+      const columns = () => Math.max(1, Math.floor((this.wins.printer.w - 21) / 8));
+      devices.printer ??= new Printer(ports, columns, () => beep(300, 20));
+    }
+    if (id === 'vga') devices.vga ??= new VgaState(ports);
+  }
+
+  private disconnectDevice(id: WinId): void {
+    this.session.machine.ports.connect(devicePorts(id), false);
+    if (id === 'printer' || id === 'vga') {
+      this.devices[id]?.close();
+      delete this.devices[id];
+    }
   }
 
   /** Opens the virtual devices a program names with `#start=…#`, above the emulator, which stays the active window. */

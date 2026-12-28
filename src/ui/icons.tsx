@@ -255,6 +255,14 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       <path d="M5 11h6v1H5zM5 13h4v1H5z" fill="#00f" />
     </Win>
   ),
+  appVga: () => (
+    <Win>
+      <path d="M1 1h14v11H1zM6 12h4v2H6zM3 14h10v1H3z" fill="#000" />
+      <path d="M2 2h12v9H2z" fill="#c0c0c0" />
+      <path d="M3 3h10v7H3z" fill="#00f" />
+      <path d="M4 5h8v1H4zM4 7h5v1H4z" fill="#fff" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

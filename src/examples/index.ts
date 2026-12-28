@@ -605,6 +605,40 @@ text db 12, 'SHOPPING LIST', 10
      db '1  milk', 10, 7, 0
 `,
   },
+  {
+    name: 'virtual device: VGA state',
+    fileName: 'vga_state.asm',
+    expectScreen: '123',
+    source: `; virtual device: VGA_STATE sets port 3DAh to 0 and 255 in turn, one second each.
+; on a real PC, bit 3 of this port is 1 while the monitor goes back to the top of the
+; screen (vertical retrace). games wait for it, so that their pictures do not flicker.
+#start=vga_state.exe#
+
+org 100h
+
+    mov bl, '1'
+next:
+    mov dx, 3DAh
+wait0:
+    in al, dx           ; wait until bit 3 is 0
+    test al, 8
+    jnz wait0
+wait1:
+    in al, dx           ; wait until it becomes 1
+    test al, 8
+    jz wait1
+
+    mov dl, bl          ; print the number of the retrace
+    mov ah, 2
+    int 21h
+
+    inc bl
+    cmp bl, '3'
+    jbe next
+
+    ret
+`,
+  },
 ];
 
 export const TEMPLATES = {

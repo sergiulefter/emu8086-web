@@ -62,7 +62,7 @@ It targets coursework programs and emulates selected DOS and BIOS services.
 | Programs | DOS COM (`org 100h`), BIN and boot images | No EXE segments or `.model`, `.data`, `.code` programs |
 | Assembler | EMU8086/MASM-style syntax, labels, procedures, macros and `LOCAL` | `INCLUDE` loads only the bundled `emu8086.inc` |
 | DOS and BIOS | Text output, keyboard and mouse input, common interrupt services | No file or disk services |
-| Virtual devices | LED display, traffic lights, simple I/O and printer (for example `#start=led_display.exe#`) | The other EMU8086 devices are not available yet |
+| Virtual devices | LED display, traffic lights, simple I/O, printer and VGA state (for example `#start=led_display.exe#`) | The other EMU8086 devices are not available yet |
 | Display | Colour text and 320×200 graphics in 256 colours | Mode 13h is the only graphics mode |
 
 The CPU implementation passed all 323 opcode files in the SingleStepTests/8088 suite, which uses

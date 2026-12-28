@@ -169,6 +169,23 @@ test('printer: the example prints a page', async ({ page }) => {
   await expect.poll(() => page.getByTestId('paper').evaluate((el) => el.textContent)).toBe('SHOPPING LIST\n-------------\n2  bread\n6  eggs\n1  milk\n');
 });
 
+test('VGA state: a program that waits for the vertical retrace goes on', async ({ page }) => {
+  await pasteSource(page, example('vga_state.asm'));
+  await emulate(page);
+  const vga = page.locator('[data-win=vga]');
+  await expect(vga.locator('.ttext')).toHaveText('VGA STATE');
+  await expect(vga.locator('.device-vga')).toHaveText('EMULATION');
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  // three retraces take six seconds; the instruction limit must not stop the waiting loops
+  await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL', { timeout: 30_000 });
+  expect(await reg(page, 'DL')).toBe('33');
+
+  // it is a tool window with only a close button
+  await page.locator('[data-win=message]').getByRole('button', { name: 'OK' }).click();
+  await vga.getByRole('button', { name: 'Close' }).click();
+  await expect(vga).toBeHidden();
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);

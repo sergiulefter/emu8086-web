@@ -1,10 +1,11 @@
 // Virtual devices. The rules for #start= and the port values were compared with EMU8086 4.08.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { assemble } from '../../src/assembler/assembler';
 import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/debug/session';
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
 import { Printer } from '../../src/devices/virtual/printer';
+import { VgaState } from '../../src/devices/virtual/vgaState';
 import { looksTooLarge, typedNumber } from '../../src/devices/virtual/simple';
 import { TrafficCars, lights } from '../../src/devices/virtual/traffic';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts } from '../../src/devices/virtual/list';
@@ -192,6 +193,26 @@ describe('printer', () => {
     for (let i = 0; i < 2500; i++) print('n', 10);
     expect(p.lines.length).toBe(2000);
   });
+});
+
+it('VGA_STATE switches port 3DAh every second, first to 0, until it is closed', () => {
+  vi.useFakeTimers();
+  try {
+    const ports = new Ports();
+    ports.output(0x3da, 7, false);
+    const vga = new VgaState(ports);
+    const seen = [];
+    for (const ms of [999, 1, 999, 1, 1000, 1000]) {
+      vi.advanceTimersByTime(ms);
+      seen.push(ports.read8(0x3da));
+    }
+    expect(seen).toEqual([7, 0, 0, 255, 0, 255]);
+    vga.close();
+    vi.advanceTimersByTime(5000);
+    expect(ports.read8(0x3da)).toBe(255);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 describe('instruction limit', () => {

@@ -7,7 +7,7 @@ import { useStore } from '../../store';
 /** EMU8086 4.08's Printer.exe: prints the characters written to port 130. */
 export function PrinterWindow() {
   const s = useStore();
-  const { printer } = s;
+  const { printer } = s.devices;
   const paper = useRef<HTMLPreElement>(null);
   const version = printer?.version;
   // show the line that was printed last

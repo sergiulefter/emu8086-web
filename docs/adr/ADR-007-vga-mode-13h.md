@@ -46,4 +46,5 @@ accepted the feature as complete ([verification report](../VERIFICATION_REPORT.m
 Programs that draw with `INT 10h/0Ch` or by writing to `A000h`, wait for a key and return to text mode run
 unchanged, and may print text over the picture. Programs that change
 the palette through the DAC ports keep the default colours, and a loop that waits for the vertical retrace on port
-`3DAh` never ends, because a port nobody writes reads 0; both are noted in the debug log.
+`3DAh` never ends unless the virtual device `VGA_STATE.exe` is open, because a port nobody writes reads 0; both are
+noted in the debug log.

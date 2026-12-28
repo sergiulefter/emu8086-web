@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assemble } from '../../src/assembler/assembler';
 import { Machine } from '../../src/debug/machine';
 import { Printer } from '../../src/devices/virtual/printer';
+import { VGA_STATE_PORT } from '../../src/devices/virtual/vgaState';
 import { EXAMPLES, TEMPLATES } from '../../src/examples';
 
 describe('bundled examples assemble and run to a normal exit, or without an end', () => {
@@ -14,7 +15,9 @@ describe('bundled examples assemble and run to a normal exit, or without an end'
       if (r.devices.includes('printer.exe')) new Printer(m.ports, () => 33, () => {}); // the example waits for it
       const keys = [...(ex.input ?? '')];
       let stop = null;
+      const retrace = r.devices.includes('vga_state.exe');
       for (let i = 0; i < 200_000 && !stop; i++) {
+        if (retrace) m.ports.set(VGA_STATE_PORT, i % 2000 < 1000 ? 0 : 255, false);
         const o = m.step();
         stop = o.stop;
         // a program that polls the keyboard never waits, so it gets its next key after a while

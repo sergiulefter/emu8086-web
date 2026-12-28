@@ -5,7 +5,7 @@
  */
 
 /** Devices that exist here; also the id of the device's window. */
-export type DeviceId = 'led' | 'traffic' | 'simple' | 'printer';
+export type DeviceId = 'led' | 'traffic' | 'simple' | 'printer' | 'vga';
 
 export interface DeviceInfo {
   /** Program name in the "virtual devices" menu and in `#start=…#`. */
@@ -24,7 +24,7 @@ export const VIRTUAL_DEVICES: readonly DeviceInfo[] = [
   { program: 'Stepper_motor.exe', id: null, ports: [7] },
   { program: 'Thermometer.exe', id: null, ports: [125, 127] },
   { program: 'Traffic_Lights.exe', id: 'traffic', ports: [4, 5] },
-  { program: 'VGA_STATE.exe', id: null, ports: [0x3da] },
+  { program: 'VGA_STATE.exe', id: 'vga', ports: [0x3da] },
 ];
 
 /** Finds an available device by program name. As in EMU8086 the case does not matter, but `.exe` is required. */
