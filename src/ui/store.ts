@@ -425,8 +425,13 @@ export class AppStore {
       w.maximized = false;
       w.x = 4 + (k % cols) * cw;
       w.y = 4 + Math.floor(k / cols) * rh;
-      w.w = cw - 4;
-      w.h = rh - 4;
+      if (FIXED_SIZE.has(w.id)) {
+        w.x = Math.max(0, Math.min(w.x, vw - w.w));
+        w.y = Math.max(0, Math.min(w.y, vh - w.h));
+      } else {
+        w.w = cw - 4;
+        w.h = rh - 4;
+      }
     });
     // a tiled screen window keeps its tile when the program returns to a text mode
     if (this.screenTextSize && order.includes(this.wins.screen)) this.screenTextSize = { w: this.wins.screen.w, h: this.wins.screen.h };

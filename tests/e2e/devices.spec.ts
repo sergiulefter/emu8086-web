@@ -327,6 +327,20 @@ test('robot: the example switches on a lamp, walks on and stops at a key', async
   await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL', { timeout: 10_000 });
 });
 
+test('tiling keeps the size of a device window and all of it in view', async ({ page }) => {
+  await pasteSource(page, '#start=thermometer.exe#\n#start=robot.exe#\norg 100h\nret');
+  await emulate(page);
+  await page.locator('.taskbar').getByRole('button', { name: /^windows/ }).click();
+  await page.getByRole('menuitem', { name: 'tile', exact: true }).click();
+  await expect(page.locator('[data-win=robot]')).toHaveCSS('width', '300px');
+  const desk = (await page.locator('.taskbar').boundingBox())!.y;
+  for (const [id, w, h] of [['robot', 300, 299], ['thermometer', 331, 565]] as const) {
+    const b = (await page.locator(`[data-win=${id}]`).boundingBox())!;
+    expect([b.width, b.height]).toEqual([w, h]);
+    expect(b.y + b.height).toBeLessThanOrEqual(desk);
+  }
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);
