@@ -4,6 +4,7 @@ import { assemble } from '../../src/assembler/assembler';
 import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/debug/session';
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
+import { Printer } from '../../src/devices/virtual/printer';
 import { looksTooLarge, typedNumber } from '../../src/devices/virtual/simple';
 import { TrafficCars, lights } from '../../src/devices/virtual/traffic';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts } from '../../src/devices/virtual/list';
@@ -132,6 +133,64 @@ describe('simple i/o', () => {
     expect(looksTooLarge('256', 0xff)).toBe(true);
     expect(looksTooLarge('1FFh', 0xff)).toBe(false);
     expect(looksTooLarge('65536', 0xffff)).toBe(true);
+  });
+});
+
+describe('printer', () => {
+  function printer(columns = 33) {
+    const ports = new Ports();
+    let bells = 0;
+    const p = new Printer(ports, () => columns, () => { bells++; });
+    const print = (...parts: (string | number)[]) => {
+      for (const part of parts) {
+        for (const code of typeof part === 'number' ? [part] : Array.from(part, (c) => c.charCodeAt(0))) {
+          ports.output(130, code, false);
+          expect(ports.read8(130)).toBe(0);
+        }
+      }
+      return p.lines;
+    };
+    return { ports, p, print, bells: () => bells };
+  }
+
+  // the same bytes were printed on EMU8086's printer
+  it('handles the control codes like EMU8086', () => {
+    expect(printer().print('SAB', 10, 'CD', 13, 'x', 9, 'T', 8, 'B', 10, 'ABCDE', 13, '  Z')).toEqual(['SAB', 'xD', '', '', '', 'T\u25afB', '  ZDE']);
+    const { p, print, bells } = printer();
+    expect(print('old', 7, 12, 'new', 7)).toEqual(['new']);
+    expect(bells()).toBe(2);
+    p.newPage();
+    expect(print('x')).toEqual(['x']);
+  });
+
+  it('prints Windows characters and boxes for control codes', () => {
+    expect(printer().print(1, 27, 65, 127, 128, 163, 201, 233, 255)).toEqual(['\u25af\u25afA\u25af€£Ééÿ']);
+  });
+
+  it('starts a new line when the paper is full, but not before a new line code', () => {
+    expect(printer(5).print('abcdefg')).toEqual(['abcde', 'fg']);
+    expect(printer(5).print('abcde', 10, 'f')).toEqual(['abcde', 'f']);
+    expect(printer(5).print('abcde', 13, 'f')).toEqual(['fbcde']);
+  });
+
+  it('prints a waiting character when it opens, ignores 0 and stops when closed', () => {
+    const ports = new Ports();
+    ports.output(130, 65, false);
+    const p = new Printer(ports, () => 33, () => {});
+    expect(ports.read8(130)).toBe(0);
+    ports.output(130, 0, false);
+    ports.output(130, 0x4342, true); // a word: only the byte in port 130 is printed
+    expect(p.lines).toEqual(['AB']);
+    p.close();
+    ports.output(130, 68, false);
+    expect(ports.read8(130)).toBe(68);
+    expect(p.lines).toEqual(['AB']);
+  });
+
+  it('keeps a limited number of lines', () => {
+    const { print, p } = printer();
+    for (let i = 0; i < 2500; i++) print('n', 10);
+    expect(p.lines.length).toBe(2000);
   });
 });
 

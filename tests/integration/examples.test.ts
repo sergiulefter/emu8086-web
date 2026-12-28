@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assemble } from '../../src/assembler/assembler';
 import { Machine } from '../../src/debug/machine';
+import { Printer } from '../../src/devices/virtual/printer';
 import { EXAMPLES, TEMPLATES } from '../../src/examples';
 
 describe('bundled examples assemble and run to a normal exit, or without an end', () => {
@@ -10,6 +11,7 @@ describe('bundled examples assemble and run to a normal exit, or without an end'
       expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
       const m = new Machine();
       m.load(r, ex.fileName);
+      if (r.devices.includes('printer.exe')) new Printer(m.ports, () => 33, () => {}); // the example waits for it
       const keys = [...(ex.input ?? '')];
       let stop = null;
       for (let i = 0; i < 200_000 && !stop; i++) {

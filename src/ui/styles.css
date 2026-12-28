@@ -482,6 +482,12 @@ input.sunken:read-only { background: #fff; }
 .device-simple input[aria-label^='write word'] { top: 54px; }
 .device-simple input[aria-label^='read byte'] { top: 110px; }
 .device-simple input[aria-label^='read word'] { top: 138px; }
+.device-printer { flex: 1 1 auto; min-width: 0; position: relative; overflow: hidden; background: var(--face); }
+.device-printer .btn3d { position: absolute; left: 4px; top: 5px; width: 81px; height: 25px; font: 13px 'Microsoft Sans Serif', Tahoma, 'DejaVu Sans', sans-serif; }
+.device-printer b { position: absolute; left: 99px; top: 12px; white-space: nowrap; font: bold 11px/13px Verdana, 'DejaVu Sans', sans-serif; }
+/* a character of the paper is 8x13 pixels */
+.device-printer pre { position: absolute; inset: 39px 0 0; margin: 0; overflow: hidden auto; border: 1px solid #646464; background: #fff; color: #000;
+  font: 13.333px/13px 'Courier New', 'Liberation Mono', monospace; user-select: text; outline: none; }
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

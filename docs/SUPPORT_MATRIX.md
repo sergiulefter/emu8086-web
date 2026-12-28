@@ -139,7 +139,8 @@ is closed.
 | `LED_Display.exe` | 199–200 | shows the word in port 199 as a signed number with five digits |
 | `Traffic_Lights.exe` | 4–5 | a crossing with a red, yellow and green light on each road (bits 0–2 bottom, 3–5 right, 6–8 top, 9–11 left). The cars move by themselves and wait unless their light is green |
 | `Simple.exe` | 110, 112–113 | boxes that write a byte to port 110 and a word to port 112 while you type, and boxes that show both ports. Numbers are decimal, or hexadecimal with an `h` at the end or `0x` in front |
-| `Printer.exe`, `VGA_STATE.exe`, `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
+| `Printer.exe` | 130 | prints each character written to the port and sets the port back to 0. Codes: 7 beep, 9 four new lines, 10 new line, 12 new page, 13 start of the line; 0 prints nothing. Characters above 127 are the Windows ones (128 is €), as in EMU8086 |
+| `VGA_STATE.exe`, `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
 
 Each time a program uses a port of an open device, the instruction limit of a Run starts again, so a loop that waits
 for a device keeps running.

@@ -14,6 +14,7 @@ import {
 import { AboutDialog, ConfirmDialog, GotoDialog, MessageDialog, OptionsDialog, StatusDialog, TemplateDialog } from './windows/Dialogs';
 import { AsciiWindow, CalculatorWindow, ConvertorWindow, DebugLogWindow } from './windows/Utilities';
 import { LedDisplayWindow } from './windows/devices/LedDisplay';
+import { PrinterWindow } from './windows/devices/Printer';
 import { SimpleIoWindow } from './windows/devices/SimpleIo';
 import { TrafficLightsWindow } from './windows/devices/TrafficLights';
 
@@ -34,6 +35,7 @@ const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   led: () => <Icons.appLed />,
   traffic: () => <Icons.appTraffic />,
   simple: () => <Icons.appSimple />,
+  printer: () => <Icons.appPrinter />,
 };
 
 /** EMU8086 hotkeys (function keys are captured so the browser does not reload/help/fullscreen). */
@@ -108,6 +110,7 @@ export function App() {
         <LedDisplayWindow />
         <TrafficLightsWindow />
         <SimpleIoWindow />
+        <PrinterWindow />
         <StatusDialog />
         <TemplateDialog />
         <GotoDialog />

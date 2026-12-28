@@ -45,8 +45,8 @@ explicit message. Nothing is faked.
 - INCLUDE can open only the bundled `emu8086.inc`: a browser has no folders, so your own include files are reported
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
-  printer (INT 17h, INT 21h/05h).
-- Virtual devices other than the LED display, the traffic lights and simple i/o, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
+  printer services (INT 17h, INT 21h/05h; the virtual printer on port 130 works).
+- Virtual devices other than the LED display, the traffic lights, simple i/o and the printer, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
@@ -90,7 +90,9 @@ explicit message. Nothing is faked.
 - **Virtual devices** are drawn by us with the size, colours and behaviour of EMU8086's. EMU8086's devices look at
   their port only every 20 to 300 ms and miss what is written in between; here they react to every `OUT` at once.
   The label in `Simple.exe` that tells how often it reads the ports says so.
-- Step Back does not undo external events: keys typed, mouse movement, numbers typed in a virtual device, *clear screen*, or edits made in the register,
+- The paper of `Printer.exe` scrolls when it is full and keeps the last 2000 lines. EMU8086 prints below the edge of the
+  window, where the text is lost, and also loses the character at the right edge before it starts a new line.
+- Step Back does not undo external events: keys typed, mouse movement, numbers typed in a virtual device, printed characters, *clear screen*, or edits made in the register,
   memory, flags and variables windows. History holds 50 000 steps.
 - Each Run is limited to 5 000 000 instructions by default, counted from the last time the program read the mouse
   or used a virtual device (configurable in options, or unlimited). EMU8086 has no such limit; the limit keeps runaway loops from running indefinitely.

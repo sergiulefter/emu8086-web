@@ -137,6 +137,38 @@ test('simple i/o: the example squares the typed number', async ({ page }) => {
   await expect(simple.getByLabel('read word from port 112')).toHaveValue('FE01h');
 });
 
+test('printer: prints characters, wraps, scrolls and starts a new page', async ({ page }) => {
+  await pasteSource(page, "#start=printer.exe#\n#make_bin#\nmov al, 'H'\nout 130, al\nin al, 130\nmov cx, 40\nmov al, 'x'\nn: out 130, al\nloop n\nmov cx, 30\nmov al, 10\nl: out 130, al\nloop l\nmov al, 'E'\nout 130, al\nhlt");
+  await emulate(page);
+  const printer = page.locator('[data-win=printer]');
+  const paper = page.getByTestId('paper');
+  await expect(printer.locator('.ttext')).toHaveText('printer emulation');
+  await expect(paper).toHaveText('');
+  await step(page, 2);
+  await expect(paper).toHaveText('H');
+  await step(page, 1);
+  expect(await reg(page, 'AL')).toBe('00'); // the printer is ready again
+
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  const text = () => paper.evaluate((el) => el.textContent!.split('\n'));
+  await expect.poll(async () => (await text()).at(-1)).toBe('E');
+  const lines = await text();
+  expect(lines.slice(0, 2)).toEqual(['H' + 'x'.repeat(32), 'x'.repeat(8)]);
+  expect(lines.length).toBe(32);
+  // a full line is as wide as the paper, and the last line is in view
+  expect(await paper.evaluate((el) => [el.scrollWidth <= el.clientWidth, el.scrollTop > 0, Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) <= 1])).toEqual([true, true, true]);
+  await page.locator('[data-win=message]').getByRole('button', { name: 'OK' }).click();
+  await printer.getByRole('button', { name: 'new page' }).click();
+  await expect(paper).toHaveText('');
+});
+
+test('printer: the example prints a page', async ({ page }) => {
+  await pasteSource(page, example('printer.asm'));
+  await emulate(page);
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  await expect.poll(() => page.getByTestId('paper').evaluate((el) => el.textContent)).toBe('SHOPPING LIST\n-------------\n2  bread\n6  eggs\n1  milk\n');
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);

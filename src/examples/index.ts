@@ -573,6 +573,38 @@ next:
     jmp next            ; runs until you press stop
 `,
   },
+  {
+    name: 'virtual device: printer',
+    fileName: 'printer.asm',
+    source: `; virtual device: a printer that prints the characters written to port 130.
+#start=printer.exe#
+
+org 100h
+
+    mov si, offset text
+next:
+    mov al, [si]        ; next character
+    cmp al, 0
+    je done
+    out 130, al         ; print it
+busy:
+    in al, 130          ; the printer sets the port to 0
+    cmp al, 0           ; when it is ready for more
+    jne busy
+
+    inc si
+    jmp next
+done:
+    ret
+
+; 10 = new line, 12 = new page, 7 = beep
+text db 12, 'SHOPPING LIST', 10
+     db '-------------', 10
+     db '2  bread', 10
+     db '6  eggs', 10
+     db '1  milk', 10, 7, 0
+`,
+  },
 ];
 
 export const TEMPLATES = {

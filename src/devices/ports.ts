@@ -19,6 +19,7 @@ export class Ports implements PortBus {
   /** Number of times the program has used a port of an open virtual device. */
   deviceUses = 0;
   private readonly connected = new Set<number>();
+  private readonly listeners = new Map<number, () => void>();
 
   /** Called when a virtual device is opened or closed. */
   connect(ports: readonly number[], open: boolean): void {
@@ -26,6 +27,12 @@ export class Ports implements PortBus {
       if (open) this.connected.add(p);
       else this.connected.delete(p);
     }
+  }
+
+  /** Calls `written` as soon as the program has written to a port; null ends that. */
+  listen(port: number, written: (() => void) | null): void {
+    if (written) this.listeners.set(port, written);
+    else this.listeners.delete(port);
   }
 
   read8(port: number): number {
@@ -48,6 +55,8 @@ export class Ports implements PortBus {
     this.log?.(`OUT port ${portName(port)}, ${value.toString(16).toUpperCase()}h (${word ? 'word' : 'byte'})`);
     this.write(port, value);
     if (word) this.write(port + 1, value >> 8);
+    this.listeners.get(port)?.();
+    if (word) this.listeners.get((port + 1) & 0xffff)?.();
   }
 
   /** Writes a value from outside the program (a virtual device); Step Back does not undo it. */

@@ -243,6 +243,18 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
     </Win>
   ),
   appSimple: () => <Win><Bands colors={['#00f', '#2000e0', '#4000c0', '#6000a0', '#800080', '#a00060', '#c00040', '#f00']} /></Win>,
+  appPrinter: () => (
+    <Win>
+      <path d="M4 0h8v6H4zM1 5h14v7H1z" fill="#000" />
+      <path d="M5 1h6v5H5z" fill="#fff" />
+      <path d="M6 2h4v1H6zM6 4h3v1H6z" fill="#00f" />
+      <path d="M2 6h12v5H2z" fill="#ff0" />
+      <path d="M11 7h2v1h-2z" fill="#f00" />
+      <path d="M3 9h10v7H3z" fill="#000" />
+      <path d="M4 10h8v5H4z" fill="#fff" />
+      <path d="M5 11h6v1H5zM5 13h4v1H5z" fill="#00f" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

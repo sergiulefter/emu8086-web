@@ -12,6 +12,8 @@ import { hex4 } from '../debug/machine';
 import { physical } from '../cpu/memory';
 import { displayedRange } from '../devices/vga/mode13';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts, type DeviceId } from '../devices/virtual/list';
+import { Printer } from '../devices/virtual/printer';
+import { beep } from './sound';
 
 export type WinId =
   | 'editor' | 'emulator' | 'screen' | 'source' | 'viewer' | 'flags' | 'stack' | 'vars' | 'debug'
@@ -126,6 +128,8 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     led: { x: Math.max(10, vw - 179), y: 12, w: 167, h: 104 },
     traffic: { x: Math.max(10, vw - 239), y: 122, w: 227, h: 288 },
     simple: { x: Math.max(10, vw - 284), y: 422, w: 272, h: 197 },
+    // 33 characters fit on a line, as in EMU8086, beside the scroll bar
+    printer: { x: Math.max(10, vw - 298), y: 122, w: 286, h: 372 },
   };
 }
 
@@ -157,13 +161,14 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   led: 'LED display',
   traffic: 'Traffic Lights',
   simple: 'simple io test',
+  printer: 'printer emulation',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
-  'led', 'traffic', 'simple',
+  'led', 'traffic', 'simple', 'printer',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
@@ -224,6 +229,8 @@ export class AppStore {
   /** The source text that the loaded program was assembled from. */
   loadedSource = '';
   bookmarks: number[] = [];
+  /** The printer, while its window is open. */
+  printer: Printer | null = null;
 
   constructor() {
     const layout = defaultLayout();
@@ -278,7 +285,10 @@ export class AppStore {
     const w = this.wins[id];
     w.open = true;
     w.minimized = false;
-    this.session.machine.ports.connect(devicePorts(id), true);
+    const { ports } = this.session.machine;
+    ports.connect(devicePorts(id), true);
+    // borders and scroll bar of the paper take 21 pixels, a character 8
+    if (id === 'printer') this.printer ??= new Printer(ports, () => Math.max(1, Math.floor((w.w - 21) / 8)), () => beep(300, 20));
     this.focus(id);
   }
 
@@ -298,6 +308,10 @@ export class AppStore {
   close(id: WinId): void {
     if (id === 'emulator') this.session.stop();
     this.session.machine.ports.connect(devicePorts(id), false);
+    if (id === 'printer') {
+      this.printer?.close();
+      this.printer = null;
+    }
     const w = this.wins[id];
     w.open = false;
     w.minimized = false;
