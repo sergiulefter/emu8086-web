@@ -186,6 +186,42 @@ test('VGA state: a program that waits for the vertical retrace goes on', async (
   await expect(vga).toBeHidden();
 });
 
+test('thermometer: the button and port 127 heat, and the air temperature cools', async ({ page }) => {
+  await pasteSource(page, '#start=thermometer.exe#\n#make_bin#\nmov al, 0\nout 127, al\nin al, 125\nhlt');
+  await emulate(page);
+  const thermometer = page.locator('[data-win=thermometer]');
+  const temperature = page.getByTestId('temperature');
+  const heater = page.getByTestId('heater');
+  const degrees = async () => Number.parseInt((await temperature.textContent())!, 10);
+  await expect(thermometer.locator('.ttext')).toHaveText('thermometer & heater - io device');
+  expect(await thermometer.locator('.device-thermometer').evaluate((el) => [el.clientWidth, el.clientHeight])).toEqual([329, 533]);
+  await expect(temperature).toHaveText('0 °');
+  await expect(thermometer.locator('.flame')).toHaveCount(0);
+
+  await thermometer.getByRole('button', { name: 'turn the heater on' }).click();
+  await expect(heater).toHaveText('00000001');
+  await expect(thermometer.locator('.flame')).toHaveCount(1);
+  await expect.poll(degrees, { timeout: 15_000 }).toBeGreaterThan(5);
+
+  await step(page, 2);
+  await expect(heater).toHaveText('00000000');
+  await expect(thermometer.locator('.flame')).toHaveCount(0);
+  await step(page, 1);
+  expect(Number.parseInt(await reg(page, 'AL'), 16)).toBeGreaterThanOrEqual(4);
+
+  await thermometer.getByLabel('air temperature:').fill('-5');
+  await expect.poll(degrees, { timeout: 40_000, intervals: [500] }).toBeLessThan(0);
+});
+
+test('thermometer: the example turns the heater off at 40 degrees', async ({ page }) => {
+  await pasteSource(page, example('thermometer.asm'));
+  await emulate(page);
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  await expect(page.getByTestId('heater')).toHaveText('00000001');
+  await expect(page.getByTestId('heater')).toHaveText('00000000', { timeout: 40_000 });
+  await expect(page.getByTestId('temperature')).toHaveText(/^(39|40|41) °$/);
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);

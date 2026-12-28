@@ -639,6 +639,37 @@ wait1:
     ret
 `,
   },
+  {
+    name: 'virtual device: thermometer',
+    fileName: 'thermometer.asm',
+    endless: true,
+    source: `; virtual device: a thermometer (port 125) above a heater (bit 0 of port 127).
+; this program keeps the temperature between 30 and 40 degrees.
+#start=thermometer.exe#
+
+org 100h
+
+check:
+    mov cx, 0           ; wait 50000 microseconds = 0000C350h
+    mov dx, 0C350h
+    mov ah, 86h
+    int 15h
+
+    in al, 125          ; temperature, a signed byte
+    cmp al, 40
+    jge warm
+    cmp al, 30
+    jg check            ; between: leave the heater as it is
+
+    mov al, 1           ; 30 or colder: heater on
+    out 127, al
+    jmp check
+warm:
+    mov al, 0           ; 40 or warmer: heater off
+    out 127, al
+    jmp check           ; runs until you press stop
+`,
+  },
 ];
 
 export const TEMPLATES = {

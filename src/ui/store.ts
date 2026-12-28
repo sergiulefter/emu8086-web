@@ -13,6 +13,7 @@ import { physical } from '../cpu/memory';
 import { displayedRange } from '../devices/vga/mode13';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts, type DeviceId } from '../devices/virtual/list';
 import { Printer } from '../devices/virtual/printer';
+import { Thermometer } from '../devices/virtual/thermometer';
 import { VgaState } from '../devices/virtual/vgaState';
 import { beep } from './sound';
 
@@ -132,6 +133,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     // 33 characters fit on a line, as in EMU8086, beside the scroll bar
     printer: { x: Math.max(10, vw - 298), y: 122, w: 286, h: 372 },
     vga: { x: Math.max(10, vw - 172), y: 62, w: 160, h: 48 },
+    thermometer: { x: Math.max(10, vw - 343), y: 12, w: 331, h: 565 },
   };
 }
 
@@ -165,17 +167,18 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   simple: 'simple io test',
   printer: 'printer emulation',
   vga: 'VGA STATE',
+  thermometer: 'thermometer & heater',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
-  'led', 'traffic', 'simple', 'printer', 'vga',
+  'led', 'traffic', 'simple', 'printer', 'vga', 'thermometer',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga', 'thermometer']);
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -233,7 +236,7 @@ export class AppStore {
   loadedSource = '';
   bookmarks: number[] = [];
   /** Virtual devices that do something by themselves, while their windows are open. */
-  readonly devices: { printer?: Printer; vga?: VgaState } = {};
+  readonly devices: { printer?: Printer; vga?: VgaState; thermometer?: Thermometer } = {};
 
   constructor() {
     const layout = defaultLayout();
@@ -521,11 +524,12 @@ export class AppStore {
       devices.printer ??= new Printer(ports, columns, () => beep(300, 20));
     }
     if (id === 'vga') devices.vga ??= new VgaState(ports);
+    if (id === 'thermometer') devices.thermometer ??= new Thermometer(ports, () => this.emit());
   }
 
   private disconnectDevice(id: WinId): void {
     this.session.machine.ports.connect(devicePorts(id), false);
-    if (id === 'printer' || id === 'vga') {
+    if (id === 'printer' || id === 'vga' || id === 'thermometer') {
       this.devices[id]?.close();
       delete this.devices[id];
     }

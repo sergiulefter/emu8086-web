@@ -5,6 +5,7 @@ import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/de
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
 import { Printer } from '../../src/devices/virtual/printer';
+import { Thermometer } from '../../src/devices/virtual/thermometer';
 import { VgaState } from '../../src/devices/virtual/vgaState';
 import { looksTooLarge, typedNumber } from '../../src/devices/virtual/simple';
 import { TrafficCars, lights } from '../../src/devices/virtual/traffic';
@@ -213,6 +214,60 @@ it('VGA_STATE switches port 3DAh every second, first to 0, until it is closed', 
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe('thermometer', () => {
+  /** Runs `act` with a thermometer and a clock that only `wait` moves. */
+  function withThermometer(act: (t: { ports: Ports; device: Thermometer; wait: (ms: number) => number; changes: () => number }) => void) {
+    vi.useFakeTimers();
+    try {
+      const ports = new Ports();
+      ports.output(125, 77, false);
+      let changes = 0;
+      const device = new Thermometer(ports, () => { changes++; });
+      expect(ports.read8(125)).toBe(0);
+      const wait = (ms: number) => {
+        vi.advanceTimersByTime(ms);
+        return (ports.read8(125) << 24) >> 24;
+      };
+      act({ ports, device, wait, changes: () => changes });
+      device.close();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('warms up five times as fast as it cools down to the air temperature', () => withThermometer(({ ports, wait, changes }) => {
+    ports.output(127, 0xff, false); // only bit 0 counts
+    expect(wait(2000)).toBe(10);
+    ports.output(127, 0xfe, false);
+    // measured in EMU8086: the step that was due comes 200 ms after the last one, the others after a second
+    expect(wait(199)).toBe(10);
+    expect(wait(1)).toBe(9);
+    expect(wait(999)).toBe(9);
+    expect(wait(1)).toBe(8);
+    expect(wait(20_000)).toBe(0);
+    expect(changes()).toBe(20);
+    // and the heater warms from the next step on
+    ports.output(127, 1, false);
+    expect(wait(1000)).toBe(1);
+    expect(wait(200)).toBe(2);
+  }));
+
+  it('stays between -65 and 120 degrees', () => withThermometer(({ device, ports, wait }) => {
+    device.air = '-99';
+    expect(wait(10_000)).toBe(-10);
+    expect(ports.read8(125)).toBe(0xf6);
+    expect(wait(60_000)).toBe(-65);
+    device.toggleHeater();
+    expect(ports.read8(127)).toBe(1);
+    expect(wait(60_000)).toBe(120);
+    device.toggleHeater();
+    expect(ports.read8(127)).toBe(0);
+    device.air = 'warm'; // no number is 0
+    expect(wait(200_000)).toBe(0);
+  }));
 });
 
 describe('instruction limit', () => {

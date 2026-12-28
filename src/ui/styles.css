@@ -489,6 +489,15 @@ input.sunken:read-only { background: #fff; }
 .device-printer pre { position: absolute; inset: 39px 0 0; margin: 0; overflow: hidden auto; border: 1px solid #646464; background: #fff; color: #000;
   font: 13.333px/13px 'Courier New', 'Liberation Mono', monospace; user-select: text; outline: none; }
 .device-vga { flex: 1 1 auto; padding-left: 4px; background: var(--face); font: 9px/14px 'Small Fonts', Tahoma, 'DejaVu Sans', sans-serif; }
+.device-thermometer { flex: 1 1 auto; position: relative; overflow: hidden; background: #fff; color: #000; font: bold 11px/13px Tahoma, 'DejaVu Sans', sans-serif; }
+.device-thermometer svg { position: absolute; left: 0; top: 0; }
+.device-thermometer .degrees { font-size: 13px; fill: #f00; }
+.device-thermometer .bits { font: 14px 'IBM VGA 8x14', monospace; }
+.device-thermometer label { position: absolute; left: 173px; top: 248px; font-size: 13px; line-height: 16px; white-space: nowrap; }
+.device-thermometer input { position: absolute; left: 14px; top: 23px; width: 86px; height: 24px; text-align: center; font: 14px 'IBM VGA 8x14', monospace; }
+.device-thermometer .btn3d { position: absolute; left: 236px; top: 440px; width: 37px; height: 20px; min-height: 0; padding: 0; font: inherit; }
+.device-thermometer .flame { animation: flame 1s step-end infinite; }
+@keyframes flame { 50% { visibility: hidden; } }
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

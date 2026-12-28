@@ -263,6 +263,13 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       <path d="M4 5h8v1H4zM4 7h5v1H4z" fill="#fff" />
     </Win>
   ),
+  appThermometer: () => (
+    <Win>
+      <path d="M6 0h4v1h1v8h1v1h1v4h-1v1h-1v1H5v-1H4v-1H3v-4h1V9h1V1h1z" fill="#000" />
+      <path d="M6 1h4v9h1v1h1v2h-1v1h-1v1H6v-1H5v-1H4v-2h1v-1h1z" fill="#fff" />
+      <path d="M7 5h2v6h1v2H9v1H7v-1H6v-2h1z" fill="#f00" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

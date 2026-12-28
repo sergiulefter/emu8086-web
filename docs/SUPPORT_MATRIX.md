@@ -141,7 +141,8 @@ is closed.
 | `Simple.exe` | 110, 112–113 | boxes that write a byte to port 110 and a word to port 112 while you type, and boxes that show both ports. Numbers are decimal, or hexadecimal with an `h` at the end or `0x` in front |
 | `Printer.exe` | 130 | prints each character written to the port and sets the port back to 0. Codes: 7 beep, 9 four new lines, 10 new line, 12 new page, 13 start of the line; 0 prints nothing. Characters above 127 are the Windows ones (128 is €), as in EMU8086 |
 | `VGA_STATE.exe` | 3DAh | sets the port to 0 and 255 in turn, one second each, so that a program that waits for the vertical retrace (bit 3) goes on |
-| `Thermometer.exe`, `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
+| `Thermometer.exe` | 125, 127 | port 125 holds the temperature as a signed byte, bit 0 of port 127 turns the heater on. The temperature rises a degree every 0.2 seconds with the heater on, up to 120, and otherwise goes a degree towards the air temperature every second. The program, the user (button) or both can switch the heater |
+| `Stepper_motor.exe`, `Robot.exe` | — | not supported yet |
 
 Each time a program uses a port of an open device, the instruction limit of a Run starts again, so a loop that waits
 for a device keeps running.

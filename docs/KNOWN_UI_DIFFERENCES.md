@@ -46,7 +46,7 @@ explicit message. Nothing is faked.
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
   printer services (INT 17h, INT 21h/05h; the virtual printer on port 130 works).
-- Virtual devices other than the LED display, the traffic lights, simple i/o, the printer and VGA state, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
+- Virtual devices other than the LED display, the traffic lights, simple i/o, the printer, VGA state and the thermometer, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
