@@ -327,3 +327,20 @@ Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
 | Built assets and metadata | `npm run check:seo` | passed |
 
 The browser tests ran both guide programs and checked that the footer links stayed visible at a width of 320 pixels.
+
+## Release verification for v3.2.0 — virtual devices (2026-12-28)
+
+Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **604 / 604 passed**. The optional hardware-conformance suite was skipped; the CPU code has not changed since v3.1.1. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=8` | **160 / 160 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+Each virtual device was compared with the one of EMU8086 4.08 running on the same computer: size, colours, port
+values and speed. The example of each device was also run in EMU8086 4.08 with its own device. The tools of the
+robot's map editor could not be operated there by the test scripts, so they follow the source code that comes with
+EMU8086. In the production build all eight devices were open at the same time in Chromium and Firefox while one program
+used all of them. The remaining differences are listed in [known differences](KNOWN_UI_DIFFERENCES.md).

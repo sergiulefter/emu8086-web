@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.2.0 — 2026-12-28
+
+- **Virtual devices:** all eight devices of EMU8086 4.08 work. Programs control them with `IN` and `OUT` on the same
+  ports, and each one was compared with the original:
+  - `LED_Display.exe` shows a number, and `Simple.exe` has boxes for typing and showing port values.
+  - `Traffic_Lights.exe` is a crossing with cars that wait for a green light.
+  - `Printer.exe` prints characters on paper.
+  - `VGA_STATE.exe` lets programs that wait for the vertical retrace go on.
+  - `Thermometer.exe` has a heater to switch on and off, and `Stepper_motor.exe` turns with three magnets.
+  - `Robot.exe` drives over a map with walls and lamps. You can edit the map, and the browser keeps it.
+- Open a device with a line such as `#start=robot.exe#` in the program, or from the **virtual devices** menu of the
+  emulator. The **examples** menu has a program for each device, and the
+  [support matrix](docs/SUPPORT_MATRIX.md#virtual-devices) lists the ports and commands.
+- **Ports** keep the last value written to them, as in EMU8086, and step back restores it. Before, `IN` always read 0.
+- A run that keeps using an open virtual device does not reach the instruction limit.
+- The emulator screen appears even when one of its fonts cannot be loaded. Before, it stayed black.
+- **windows → tile** keeps the size of windows that cannot be resized, such as **ascii codes** and the virtual devices.
+- The [getting started guide](https://emu8086.sergiulefter.com/guide/#virtual-devices) and the [README](README.md)
+  explain the virtual devices.
+
 ## 3.1.1 — 2026-12-23
 
 - The [README](README.md) walks through a first program that adds two numbers and shows the result in AX.
