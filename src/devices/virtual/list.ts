@@ -5,7 +5,7 @@
  */
 
 /** Devices that exist here; also the id of the device's window. */
-export type DeviceId = 'led' | 'traffic' | 'simple' | 'printer' | 'vga' | 'thermometer';
+export type DeviceId = 'led' | 'traffic' | 'simple' | 'printer' | 'vga' | 'thermometer' | 'stepper';
 
 export interface DeviceInfo {
   /** Program name in the "virtual devices" menu and in `#start=…#`. */
@@ -21,7 +21,7 @@ export const VIRTUAL_DEVICES: readonly DeviceInfo[] = [
   { program: 'Printer.exe', id: 'printer', ports: [130] },
   { program: 'Robot.exe', id: null, ports: [9, 10, 11] },
   { program: 'Simple.exe', id: 'simple', ports: [110, 112, 113] },
-  { program: 'Stepper_motor.exe', id: null, ports: [7] },
+  { program: 'Stepper_motor.exe', id: 'stepper', ports: [7] },
   { program: 'Thermometer.exe', id: 'thermometer', ports: [125, 127] },
   { program: 'Traffic_Lights.exe', id: 'traffic', ports: [4, 5] },
   { program: 'VGA_STATE.exe', id: 'vga', ports: [0x3da] },

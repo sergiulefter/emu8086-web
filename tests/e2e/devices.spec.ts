@@ -222,6 +222,43 @@ test('thermometer: the example turns the heater off at 40 degrees', async ({ pag
   await expect(page.getByTestId('temperature')).toHaveText(/^(39|40|41) °$/);
 });
 
+test('stepper motor: magnets turn the rotor, and bit 7 tells when it is ready', async ({ page }) => {
+  await pasteSource(page, '#start=stepper_motor.exe#\n#make_bin#\nmov al, 110b\nout 7, al\nmov al, 011b\nout 7, al\nin al, 7\nhlt');
+  await emulate(page);
+  const motor = page.locator('[data-win=stepper]');
+  const rotor = page.getByTestId('rotor');
+  const bits = page.getByTestId('stepper-bits');
+  await expect(motor.locator('.ttext')).toHaveText('stepper-motor on port 7');
+  expect(await motor.locator('.device-stepper').evaluate((el) => [el.clientWidth, el.clientHeight])).toEqual([231, 190]);
+  await expect(bits).toHaveText('10000000');
+  await expect(rotor).toHaveAttribute('data-position', '0');
+
+  await step(page, 2);
+  await expect(bits).toHaveText('10000110');
+  await expect(rotor).toHaveAttribute('data-position', '1');
+  await expect(motor.getByText('->')).toBeVisible();
+  const colors = await motor.locator('[data-magnet]').evaluateAll((all) => all.map((el) => el.getAttribute('fill')));
+  expect(colors).toEqual(['#00f', '#f00', '#f00']);
+
+  await step(page, 2);
+  await expect(bits).toHaveText('10000011');
+  await expect(rotor).toHaveAttribute('data-position', '31');
+  await expect(motor.getByText('<-')).toBeVisible();
+  await expect(motor.locator('.state')).toHaveText('ready');
+  await step(page, 1);
+  expect(await reg(page, 'AL')).toBe('83');
+});
+
+test('stepper motor: the example makes a turn each way', async ({ page }) => {
+  await pasteSource(page, example('stepper.asm'));
+  await emulate(page);
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  const rotor = page.getByTestId('rotor');
+  await expect(rotor).toHaveAttribute('data-position', /^1\d$/, { timeout: 15_000 });
+  await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL', { timeout: 40_000 });
+  await expect(rotor).toHaveAttribute('data-position', '0');
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);

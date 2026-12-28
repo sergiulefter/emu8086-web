@@ -498,6 +498,10 @@ input.sunken:read-only { background: #fff; }
 .device-thermometer .btn3d { position: absolute; left: 236px; top: 440px; width: 37px; height: 20px; min-height: 0; padding: 0; font: inherit; }
 .device-thermometer .flame { animation: flame 1s step-end infinite; }
 @keyframes flame { 50% { visibility: hidden; } }
+.device-stepper { flex: 1 1 auto; position: relative; overflow: hidden; background: #fff; }
+.device-stepper svg { position: absolute; left: 0; top: 0; }
+.device-stepper text { font: 14px 'IBM VGA 8x14', monospace; }
+.device-stepper .state { font: bold 11px Verdana, 'DejaVu Sans', sans-serif; }
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

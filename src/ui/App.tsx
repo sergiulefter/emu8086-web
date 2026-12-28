@@ -16,6 +16,7 @@ import { AsciiWindow, CalculatorWindow, ConvertorWindow, DebugLogWindow } from '
 import { LedDisplayWindow } from './windows/devices/LedDisplay';
 import { PrinterWindow } from './windows/devices/Printer';
 import { SimpleIoWindow } from './windows/devices/SimpleIo';
+import { StepperMotorWindow } from './windows/devices/StepperMotor';
 import { ThermometerWindow } from './windows/devices/Thermometer';
 import { TrafficLightsWindow } from './windows/devices/TrafficLights';
 import { VgaStateWindow } from './windows/devices/VgaState';
@@ -40,6 +41,7 @@ const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   printer: () => <Icons.appPrinter />,
   vga: () => <Icons.appVga />,
   thermometer: () => <Icons.appThermometer />,
+  stepper: () => <Icons.appStepper />,
 };
 
 /** EMU8086 hotkeys (function keys are captured so the browser does not reload/help/fullscreen). */
@@ -117,6 +119,7 @@ export function App() {
         <PrinterWindow />
         <VgaStateWindow />
         <ThermometerWindow />
+        <StepperMotorWindow />
         <StatusDialog />
         <TemplateDialog />
         <GotoDialog />

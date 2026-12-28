@@ -270,6 +270,13 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       <path d="M7 5h2v6h1v2H9v1H7v-1H6v-2h1z" fill="#f00" />
     </Win>
   ),
+  appStepper: () => (
+    <Win>
+      <path d="M6 0h4v3h3v3h3v4h-3v3h-3v3H6v-3H3v-3H0V6h3V3h3z" fill="#000" />
+      <path d="M7 1h2v3h3v3h3v2h-3v3H9v3H7v-3H4V9H1V7h3V4h3z" fill="#c0c0c0" />
+      <path d="M7 7h2v2H7zM9 5h2v2H9z" fill="#00a000" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

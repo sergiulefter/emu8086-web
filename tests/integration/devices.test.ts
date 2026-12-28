@@ -5,6 +5,7 @@ import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/de
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
 import { Printer } from '../../src/devices/virtual/printer';
+import { StepperMotor } from '../../src/devices/virtual/stepper';
 import { Thermometer } from '../../src/devices/virtual/thermometer';
 import { VgaState } from '../../src/devices/virtual/vgaState';
 import { looksTooLarge, typedNumber } from '../../src/devices/virtual/simple';
@@ -267,6 +268,52 @@ describe('thermometer', () => {
     expect(ports.read8(127)).toBe(0);
     device.air = 'warm'; // no number is 0
     expect(wait(200_000)).toBe(0);
+  }));
+});
+
+describe('stepper motor', () => {
+  /** Random commands sent to EMU8086's motor, each with the position it was in afterwards. */
+  const MEASURED = `
+    2:0 2:0 2:0 5:0 3:31 7:0 1:2 7:2 4:2 0:2 7:2 2:2 0:2 0:2 3:3 1:2 7:2 0:2 6:1 2:0 3:31 0:31
+    6:1 6:1 1:2 5:2 1:2 6:1 7:0 0:0 0:0 6:1 2:0 0:0 3:31 7:0 1:2 6:1 1:2 6:1 2:0 0:0 7:0 6:1
+    4:2 1:2 0:2 4:2 5:2 7:2 7:2 7:2 2:2 4:2 1:2 2:2 3:3 3:3 3:3 5:2 5:2 2:2 0:2 3:3 0:3 1:2
+    0:2 7:2 5:2 4:2 7:2 1:2 7:2 0:2 7:2 3:3 0:3 7:4 1:6 7:6 5:6 5:6 1:6 0:6 0:6 0:6 4:6 6:5
+    7:4 0:4 4:2 5:2 2:2 3:3 0:3 7:4 0:4 3:3 6:5 2:4 1:6 0:6 6:5 1:6 7:6 6:5 0:5 1:6 4:6 6:5`;
+
+  function withMotor(act: (m: { ports: Ports; motor: StepperMotor; moves: () => number }) => void) {
+    vi.useFakeTimers();
+    try {
+      const ports = new Ports();
+      let moves = 0;
+      const motor = new StepperMotor(ports, () => { moves++; });
+      act({ ports, motor, moves: () => moves });
+      motor.close();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('turns like the one of EMU8086', () => withMotor(({ ports, motor }) => {
+    expect(ports.read8(7)).toBe(0x80);
+    for (const pair of MEASURED.trim().split(/\s+/)) {
+      const [command, position] = pair.split(':').map(Number);
+      ports.output(7, command, false);
+      vi.advanceTimersByTime(110);
+      expect(`${command}:${motor.position}`).toBe(`${command}:${position}`);
+      expect(ports.read8(7)).toBe(command | 0x80);
+    }
+  }));
+
+  it('needs time for a step and misses commands that come too early', () => withMotor(({ ports, motor, moves }) => {
+    ports.output(7, 6, false);
+    vi.advanceTimersByTime(109);
+    expect([ports.read8(7), motor.position]).toEqual([6, 0]);
+    ports.output(7, 3, false);
+    vi.advanceTimersByTime(1);
+    expect([ports.read8(7), motor.position, motor.steps, moves()]).toEqual([0x83, 31, -1, 1]);
+    vi.advanceTimersByTime(1000); // the same value is not a new command
+    expect([motor.position, moves()]).toEqual([31, 1]);
   }));
 });
 

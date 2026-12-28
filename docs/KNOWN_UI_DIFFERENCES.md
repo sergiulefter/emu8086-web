@@ -46,7 +46,7 @@ explicit message. Nothing is faked.
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
   printer services (INT 17h, INT 21h/05h; the virtual printer on port 130 works).
-- Virtual devices other than the LED display, the traffic lights, simple i/o, the printer, VGA state and the thermometer, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
+- Virtual devices other than the LED display, the traffic lights, simple i/o, the printer, VGA state, the thermometer and the stepper motor, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
@@ -88,7 +88,8 @@ explicit message. Nothing is faked.
 - In video mode 13h the **change font** button is greyed out, no cursor is drawn, and **clear screen** sets every
   pixel to colour 0.
 - **Virtual devices** are drawn by us with the size, colours and behaviour of EMU8086's. EMU8086's devices look at
-  their port only every 20 to 300 ms and miss what is written in between; here they react to every `OUT` at once.
+  their port only every 20 to 300 ms and miss what is written in between; here they react to every `OUT` at once,
+  except where that interval is the speed of the device (thermometer, stepper motor).
   The label in `Simple.exe` that tells how often it reads the ports says so.
 - The paper of `Printer.exe` scrolls when it is full and keeps the last 2000 lines. EMU8086 prints below the edge of the
   window, where the text is lost, and also loses the character at the right edge before it starts a new line.

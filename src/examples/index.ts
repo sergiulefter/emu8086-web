@@ -670,6 +670,56 @@ warm:
     jmp check           ; runs until you press stop
 `,
   },
+  {
+    name: 'virtual device: stepper motor',
+    fileName: 'stepper.asm',
+    source: `; virtual device: a stepper motor on port 7. bits 0, 1 and 2 turn on three magnets
+; that pull the nearest tooth of the rotor. the motor sets bit 7 when it has moved.
+; this program makes one turn to the right and one to the left.
+#start=stepper_motor.exe#
+
+org 100h
+
+    mov cx, 8           ; 8 teeth x 4 steps = one turn
+to_right:
+    mov si, offset right
+    call four_steps
+    loop to_right
+
+    mov cx, 8
+to_left:
+    mov si, offset left
+    call four_steps
+    loop to_left
+
+    ret
+
+four_steps:             ; does the four steps at SI
+    mov bl, 4
+busy:
+    in al, 7            ; wait until the motor is ready
+    test al, 10000000b
+    jz busy
+
+    mov al, [si]        ; next magnets
+    out 7, al
+    inc si
+    dec bl
+    jnz busy
+    ret
+
+;        magnets 210  a tooth is pulled between two magnets
+right db 00000110b  ; when both are on
+      db 00000100b
+      db 00000011b
+      db 00000010b
+
+left  db 00000011b
+      db 00000001b
+      db 00000110b
+      db 00000010b
+`,
+  },
 ];
 
 export const TEMPLATES = {
