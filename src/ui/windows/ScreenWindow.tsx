@@ -83,7 +83,8 @@ export function ScreenWindow() {
 
   useEffect(() => {
     let alive = true;
-    void Promise.all(SCREEN_FONTS.map((f) => document.fonts.load(`${f.h}px '${f.family}'`))).then(() => alive && setFontReady(true));
+    // a font that cannot be loaded must not keep the screen hidden: the text is then drawn in another one
+    void Promise.allSettled(SCREEN_FONTS.map((f) => document.fonts.load(`${f.h}px '${f.family}'`))).then(() => alive && setFontReady(true));
     return () => { alive = false; };
   }, []);
 
@@ -122,7 +123,7 @@ export function ScreenWindow() {
       return;
     }
     ctx.textBaseline = 'top';
-    ctx.font = `${font.h}px '${font.family}'`;
+    ctx.font = `${font.h}px '${font.family}', monospace`;
     const base = VIDEO_BASE + scr.activePage * 0x1000;
     const bytes = m.mem.bytes;
     ctx.fillStyle = '#000';

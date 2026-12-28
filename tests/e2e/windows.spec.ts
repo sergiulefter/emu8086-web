@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { fixture, freshApp, pasteSource } from './helpers';
+import { fixture, freshApp, litPixels, pasteSource } from './helpers';
 
 test.beforeEach(async ({ page }) => freshApp(page));
 
@@ -250,3 +250,18 @@ test('windows menu can show any closed window', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'flags', exact: true }).click();
   await expect(page.locator('[data-win=flags]')).toBeVisible();
 });
+
+for (const [name, files] of [['a font', '**/*8x16.woff'], ['every font', '**/*.woff']]) {
+  test(`the emulator screen shows text when ${name} cannot be loaded`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route(files, (route) => route.abort());
+    await freshApp(page);
+    await pasteSource(page, "org 100h\nmov ah, 0eh\nmov al, 'X'\nint 10h\nret");
+    await page.getByRole('button', { name: 'emulate', exact: true }).click();
+    await page.getByRole('button', { name: 'run', exact: true }).click();
+    await expect(page.locator('[data-win=screen] canvas')).toBeVisible();
+    await expect.poll(() => litPixels(page, 0, 0)).toBeGreaterThan(5);
+    expect(errors).toEqual([]);
+  });
+}
