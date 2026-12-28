@@ -52,6 +52,26 @@ The code editor is the one exception. Its **X** minimises it so your code stays 
 stops execution. Use **windows → show** to reopen a closed window. The **windows** menu also lets you cascade
 or tile windows and reset the layout. The app saves the layout and your current source in browser storage.
 
+## Virtual devices
+
+Programs can control the eight devices that come with EMU8086 4.08 through I/O ports: a robot, traffic lights,
+a stepper motor, a thermometer with a heater, an LED display, a printer, simple I/O and VGA state.
+
+![Virtual devices beside the running emulator: a robot on its map, traffic lights with cars, a thermometer, a stepper motor, a printer and an LED display that shows the temperature](docs/screenshots/08-virtual-devices.png)
+
+This program opens the LED display and shows a number on it.
+
+```asm
+#start=led_display.exe#
+org 100h
+mov ax, 1234
+out 199, ax
+ret
+```
+
+You can also open a device from the **virtual devices** menu of the emulator. The **examples** menu has a program for
+each one, and the [support matrix](docs/SUPPORT_MATRIX.md#virtual-devices) lists their ports and commands.
+
 ## Compatibility
 
 This is an independent implementation inspired by EMU8086 4.08, with no affiliation to the original project.
@@ -62,7 +82,7 @@ It targets coursework programs and emulates selected DOS and BIOS services.
 | Programs | DOS COM (`org 100h`), BIN and boot images | No EXE segments or `.model`, `.data`, `.code` programs |
 | Assembler | EMU8086/MASM-style syntax, labels, procedures, macros and `LOCAL` | `INCLUDE` loads only the bundled `emu8086.inc` |
 | DOS and BIOS | Text output, keyboard and mouse input, common interrupt services | No file or disk services |
-| Virtual devices | LED display, traffic lights, simple I/O, printer, VGA state, thermometer, stepper motor and robot (for example `#start=led_display.exe#`) | No devices written by yourself, and no hardware interrupts |
+| Virtual devices | All eight devices of EMU8086 4.08 | No devices written by yourself, and no hardware interrupts |
 | Display | Colour text and 320×200 graphics in 256 colours | Mode 13h is the only graphics mode |
 
 The CPU implementation passed all 323 opcode files in the SingleStepTests/8088 suite, which uses

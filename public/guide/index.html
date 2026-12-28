@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Getting started with emu8086-web | Online 8086 guide</title>
-    <meta name="description" content="Learn to assemble, run and debug your first 8086 program in the browser. Inspect registers, print text and check which EMU8086 features are supported." />
+    <meta name="description" content="Learn to assemble, run and debug your first 8086 program in the browser. Inspect registers, print text, control virtual devices and check which EMU8086 features are supported." />
     <meta name="robots" content="index, follow" />
     <meta name="author" content="Sergiu Lefter" />
     <link rel="canonical" href="https://emu8086.sergiulefter.com/guide/" />
@@ -53,6 +53,7 @@
         <a href="#first-program">First program</a>
         <a href="#debugging">Debugging</a>
         <a href="#text-output">Text output</a>
+        <a href="#virtual-devices">Virtual devices</a>
         <a href="#compatibility">Compatibility</a>
         <a href="#questions">Questions</a>
       </nav>
@@ -111,10 +112,39 @@ message <span class="t-dir">db</span> <span class="t-str">'Hello from emu8086-we
         <p>The screen is an 80×25 text-mode display. You can also write character and colour bytes directly to video memory at <code>B800:0000</code>. After <code>mov ax, 13h</code> and <code>int 10h</code> it becomes a 320×200 picture in 256 colours, one byte per pixel at <code>A000:0000</code>; text you print is drawn into the picture, and <code>int 33h</code> reads the mouse. The graphics programs under <strong>examples</strong> show how.</p>
       </section>
 
+      <section id="virtual-devices">
+        <h2>4. Control a virtual device</h2>
+        <p>Virtual devices are small windows that a program controls through I/O ports with <code>out</code> and <code>in</code>. This program shows a number on the LED display:</p>
+        <pre><code id="device-source"><span class="t-dir">#start=led_display.exe#</span>
+<span class="t-dir">org</span> <span class="t-num">100h</span>
+
+<span class="t-ins">mov</span> <span class="t-reg">ax</span>, <span class="t-num">1234</span>
+<span class="t-ins">out</span> <span class="t-num">199</span>, <span class="t-reg">ax</span>
+<span class="t-ins">ret</span></code></pre>
+        <p>The first line opens the display when you press <strong>emulate</strong>. Press <kbd>F8</kbd> twice: <code>out</code> writes AX to port 199, and the display shows <code>01234</code>. You can also open a device from the <strong>virtual devices</strong> menu of the emulator.</p>
+        <div class="table-scroll">
+          <table>
+            <caption>Devices and their ports</caption>
+            <thead><tr><th scope="col">Device</th><th scope="col">Ports</th><th scope="col">What a program does with it</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>LED_Display.exe</code></th><td>199</td><td>Shows a signed number.</td></tr>
+              <tr><th scope="row"><code>Traffic_Lights.exe</code></th><td>4</td><td>Switches the lights of a crossing. The cars wait for green.</td></tr>
+              <tr><th scope="row"><code>Simple.exe</code></th><td>110, 112</td><td>Reads numbers you type and shows numbers it writes.</td></tr>
+              <tr><th scope="row"><code>Printer.exe</code></th><td>130</td><td>Prints characters on paper.</td></tr>
+              <tr><th scope="row"><code>VGA_STATE.exe</code></th><td>3DAh</td><td>Waits for the vertical retrace of the screen.</td></tr>
+              <tr><th scope="row"><code>Thermometer.exe</code></th><td>125, 127</td><td>Reads the temperature and switches a heater.</td></tr>
+              <tr><th scope="row"><code>Stepper_motor.exe</code></th><td>7</td><td>Turns a motor with three magnets.</td></tr>
+              <tr><th scope="row"><code>Robot.exe</code></th><td>9, 10, 11</td><td>Drives a robot over a map that you can edit.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>There is an example for each device under <strong>examples</strong>. The <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/SUPPORT_MATRIX.md#virtual-devices">support matrix</a> lists every bit and command.</p>
+      </section>
+
       <section id="compatibility">
         <h2>Compatibility and current limits</h2>
         <p>emu8086-web follows the EMU8086 4.08 workflow and supports EMU8086/MASM-style syntax for coursework programs. It is an independent implementation, not the original Windows application or a complete PC emulator.</p>
-        <p>Supported features include COM programs, BIN and boot images, common DOS and BIOS services, the LED display, traffic lights, simple I/O, printer, VGA state, thermometer, stepper motor and robot from the <strong>virtual devices</strong> menu, macros, <code>LOCAL</code>, and the bundled <code>INCLUDE 'emu8086.inc'</code>. Include files from your computer are not loaded through that directive.</p>
+        <p>Supported features include COM programs, BIN and boot images, common DOS and BIOS services, the eight <a href="#virtual-devices">virtual devices</a> of EMU8086, macros, <code>LOCAL</code>, and the bundled <code>INCLUDE 'emu8086.inc'</code>. Include files from your computer are not loaded through that directive.</p>
         <p>EXE-style programs using constructs such as <code>.model</code>, <code>.data</code> and <code>.code</code>, graphics video modes other than 13h, and file and disk services are not supported. Check the <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/SUPPORT_MATRIX.md">support matrix</a> and <a href="https://github.com/sergiulefter/emu8086-web/blob/main/docs/KNOWN_UI_DIFFERENCES.md">known differences</a> before relying on a feature.</p>
         <p>Use a modern browser on Linux, Windows, macOS or ChromeOS. We test on Chrome and Firefox on Linux. You can read this guide on a phone, but the emulator works best with a keyboard and a screen of at least 1366×768.</p>
       </section>
@@ -126,7 +156,7 @@ message <span class="t-dir">db</span> <span class="t-str">'Hello from emu8086-we
         <h3>Can I open an existing assembly file?</h3>
         <p>Use <strong>open</strong> or drag an <code>.asm</code> file onto the editor. The emulator's <strong>Load</strong> button also accepts raw <code>.com</code> and <code>.bin</code> files. Opening a file does not upload it to a server.</p>
         <h3>Why does my program stop after running for a while?</h3>
-        <p>Continuous runs have a default limit of five million instructions to prevent endless loops from locking up the page. The instruction limit is configurable in options.</p>
+        <p>Continuous runs have a default limit of five million instructions to prevent endless loops from locking up the page. The count starts again each time the program reads the mouse or uses an open virtual device. The instruction limit is configurable in options.</p>
         <h3>Where can I find more examples?</h3>
         <p>Use the editor's <strong>examples</strong> menu for bundled programs and <strong>new</strong> for templates. The original EMU8086 reference material is available under <a href="../documentation/">documentation and tutorials</a>, with its attribution. This guide describes emu8086-web specifically; the support matrix remains the reference for what this implementation supports.</p>
         <h3>Where can I report a problem?</h3>

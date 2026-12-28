@@ -35,11 +35,12 @@ test('a phone keeps the guide and GitHub links in view below the editor', async 
   expect(footer!.height).toBeLessThan(90);
 });
 
-test('both guide programs run and the debugger keyboard shortcuts work', async ({ page }) => {
+test('the guide programs run and the debugger keyboard shortcuts work', async ({ page }) => {
   await page.goto('/guide/');
   // Read the selectable code text, as a reader copying the highlighted example would.
   const firstProgram = await page.locator('#first-program-source').innerText();
   const textOutputProgram = await page.locator('#text-output-source').innerText();
+  const deviceProgram = await page.locator('#device-source').innerText();
   await freshApp(page);
   await pasteSource(page, firstProgram);
   await page.keyboard.press('F5');
@@ -57,6 +58,13 @@ test('both guide programs run and the debugger keyboard shortcuts work', async (
   await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL');
   const output = await ram(page, 0xb8000, 'Hello from emu8086-web!'.length * 2);
   expect(output.filter((_, index) => index % 2 === 0).map((byte) => String.fromCharCode(byte)).join('')).toBe('Hello from emu8086-web!');
+
+  await pasteSource(page, deviceProgram);
+  await page.keyboard.press('F5');
+  await expect(page.getByTestId('led-value')).toHaveAttribute('aria-label', '00000');
+  await page.keyboard.press('F8');
+  await page.keyboard.press('F8');
+  await expect(page.getByTestId('led-value')).toHaveAttribute('aria-label', '01234');
 });
 
 test('the mobile description and guide are readable without JavaScript', async ({ browser, baseURL }) => {
