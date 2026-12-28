@@ -60,7 +60,8 @@ explicit message. Nothing is faked.
   - right after an INT returns, short-jump targets are shown 100h too high (`JMP 020Ah` for a jump to 010Ah);
   - the value note of `[BX + DI] + disp16` uses a wrong address;
   - that note says `DS:` for `[BP]` operands. We write `DS:` too, but read the value from SS like the CPU.
-- `IN` from a port without a device reads 0, as in EMU8086.
+- A port reads back the last value written to it, or 0, as in EMU8086. EMU8086 keeps the ports in a file, so they
+  outlive the program; here they are cleared when the page is reloaded.
 - `#MEM` source directives are honored for BIN/boot programs. External `.binf` sidecars are not imported or
   exported, so open the original `.asm` source to retain its memory presets. COM use is rejected explicitly.
 - `CX` holds the program size when a COM program starts. This follows 4.08 screenshots; there is no explicit

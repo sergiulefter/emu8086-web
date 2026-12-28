@@ -27,6 +27,7 @@ rendering run in the browser tab; there is no backend.
 | `src/dos` | Emulated PC/DOS environment: IVT pointing to ROM stubs at F400:xxxx, BIOS data area, PSP, loaders and INT 10h/16h/21h… services | `loadCom`, `loadBin`, `service(vector)` → `pending {stop | waiting | sleepMs}` |
 | `src/devices/vga` | Colour text mode over RAM (`B8000h`, 2 bytes/cell), CP437, palette, BIOS teletype/scroll primitives; graphics mode 13h over RAM (`A0000h`, 1 byte/pixel) with the default VGA palette, and characters painted into it (`GraphicsTextScreen`, 8x8 glyphs) | `TextScreen.getCell(row, col)` and `renderMode13(bytes, rgba)` read RAM; never a separate buffer |
 | `src/devices/mouse.ts` | Pointer state behind INT 33h, set by the screen window in the coordinates of the current video mode | `mouse.move(u, v, buttons)`; an external event, not undone by Step Back |
+| `src/devices/ports.ts` | The 65536 I/O ports: one byte each, kept across reset | `cpu.ports`; `ports.journal` for Step Back |
 | `src/debug` | `Machine` (atomic step with history, stop reasons, source mapping), `EmulatorSession` (time-sliced Run, step over, run until, limits), calculator, debug.exe commands | `machine.step() → {executed, stop, waiting}`, `machine.stepBack()`, `session.toggleRun()` |
 | `src/ui` | Window manager (z-order, drag, resize, min/max/close, persisted layout), menus, toolbars, CodeMirror editor, emulator windows | `store` (useSyncExternalStore) |
 

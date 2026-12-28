@@ -5,7 +5,7 @@
 ## Decision
 Each `Machine.step()` records a history entry containing the 14 register words, the halted flag, the instruction
 count, the stop state, the keyboard-wait state, the service state (INT 21h/0Ah line input, 0Ch flush), the last
-source line, and a **journal of every memory write** (address, previous byte). `stepBack()` replays the journal
+source line, and a **journal of every memory and I/O port write** (address, previous byte). `stepBack()` replays the journal
 in reverse and restores everything else. Video memory, the cursor and the keyboard buffer pointers live in
 emulated RAM, so screen output and consumed keys are undone exactly.
 

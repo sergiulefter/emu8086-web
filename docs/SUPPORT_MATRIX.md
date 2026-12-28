@@ -124,4 +124,7 @@ Each time a program reads the mouse, the instruction limit of a Run starts again
 keeps running.
 
 ## Port I/O
-`IN` returns 0 and `OUT` is ignored. Both are logged in the debug window ("no device attached").
+Compared with EMU8086 4.08. Each of the 65536 ports is a byte that keeps the last value written to it: `IN` returns
+what `OUT` wrote, a word covers two ports (low byte first), and a port nobody has written reads 0. Step back restores
+the ports. Reset and loading another program keep them, as in EMU8086; reloading the page clears them. Every `IN`
+and `OUT` is logged in the debug window.

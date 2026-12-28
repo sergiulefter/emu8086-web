@@ -3,13 +3,14 @@
  * The emulated machine: memory + CPU + DOS environment + debugger state.
  *
  * `step()` is atomic: it executes exactly one instruction, journals every
- * memory write (address, previous byte) and snapshots registers and service
+ * memory and port write (address, previous byte) and snapshots registers and service
  * state, so `stepBack()` restores the exact previous machine state
  * (docs/adr/ADR-005-step-back.md).
  */
 import { CPU, CpuFault, CS, IF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
 import { disassemble, type Disassembled } from '../cpu/disasm';
+import { Ports } from '../devices/ports';
 import type { AssembleResult, SourceMapEntry } from '../assembler/types';
 import {
   BIN_LOAD_SEGMENT, COM_LOAD_SEGMENT, DosEnvironment, type ServiceState, type StopEvent,
@@ -25,6 +26,8 @@ interface HistoryEntry {
   halted: boolean;
   count: number;
   writes: number[];
+  /** Port bytes replaced by OUT, or null. */
+  ports: number[] | null;
   state: ServiceState;
   stop: StopEvent | null;
   waiting: boolean;
@@ -92,6 +95,8 @@ export class Machine {
   readonly mem = new Memory();
   readonly cpu = new CPU(this.mem);
   readonly env = new DosEnvironment(this.mem, this.cpu);
+  /** Not cleared by reset or by loading a program, as in EMU8086. */
+  readonly ports = new Ports();
   program: LoadedProgram | null = null;
   /** Terminal stop (exit/halt/fault…); null while the program can continue. */
   stopEvent: StopEvent | null = null;
@@ -113,16 +118,8 @@ export class Machine {
     this.cpu.allow186 = true;
     this.cpu.emu8086 = true; // prefix stepping, REP one iteration per step, EMU8086 undefined flags
     this.env.log = (line) => this.addLog(line);
-    this.cpu.ports = {
-      input: (port, word) => {
-        // EMU8086 4.08 reads 0 from ports without a virtual device (checked for 60h, 61h, 70h, 0 and 3F8h)
-        this.addLog(`IN ${word ? 'AX' : 'AL'}, port ${port.toString(16).toUpperCase()}h: no device attached, read 0`);
-        return 0;
-      },
-      output: (port, value, word) => {
-        this.addLog(`OUT port ${port.toString(16).toUpperCase()}h, ${value.toString(16).toUpperCase()}h (${word ? 'word' : 'byte'}): no device attached, ignored`);
-      },
-    };
+    this.ports.log = (line) => this.addLog(line);
+    this.cpu.ports = this.ports;
     this.env.initMachine();
   }
 
@@ -207,12 +204,14 @@ export class Machine {
       halted: cpu.halted,
       count: cpu.instructionCount,
       writes: [],
+      ports: null,
       state: this.env.state,
       stop: this.stopEvent,
       waiting: this.waiting,
       lastLine: this.lastLine,
     };
     this.mem.journal = entry.writes;
+    this.ports.journal = null;
     let stop: StopEvent | null = null;
     let waiting = false;
     let sleepMs: number | undefined;
@@ -227,6 +226,7 @@ export class Machine {
       stop = { reason: 'fault', message: `${e.message} at ${hex4(e.cs)}:${hex4(e.ip)}` };
     }
     this.mem.journal = null;
+    entry.ports = this.ports.journal;
     const pending = this.env.pending as { stop?: StopEvent; waiting?: boolean; sleepMs?: number } | null;
     this.env.pending = null;
     if (pending?.stop) stop = pending.stop;
@@ -280,6 +280,7 @@ export class Machine {
       this.mem.dirtyLow = Math.min(this.mem.dirtyLow, lo);
       this.mem.dirtyHigh = Math.max(this.mem.dirtyHigh, hi);
     }
+    if (e.ports) this.ports.undo(e.ports);
     const c = this.cpu;
     c.regs.set(e.regs.subarray(0, 8));
     c.sregs.set(e.regs.subarray(8, 12));
