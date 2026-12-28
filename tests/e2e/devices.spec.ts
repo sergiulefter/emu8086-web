@@ -259,6 +259,74 @@ test('stepper motor: the example makes a turn each way', async ({ page }) => {
   await expect(rotor).toHaveAttribute('data-position', '0');
 });
 
+test('robot: obeys the program and shows its ports', async ({ page }) => {
+  await pasteSource(page, '#start=robot.exe#\n#make_bin#\nmov al, 4\nout 9, al\nin al, 10\nmov al, 5\nout 9, al\nmov al, 3\nout 9, al\nhlt');
+  await emulate(page);
+  const win = page.locator('[data-win=robot]');
+  const robot = page.getByTestId('robot');
+  await expect(win.locator('.ttext')).toHaveText('robot on port 9 (3 bytes)');
+  expect(await win.locator('.device-robot').evaluate((el) => [el.clientWidth, el.clientHeight])).toEqual([298, 267]);
+  await expect(robot).toHaveAttribute('data-at', '0,1');
+  await expect(robot).toHaveAttribute('data-angle', '270');
+  await step(page, 3);
+  expect(await reg(page, 'AL')).toBe('08');
+  await expect(page.getByTestId('robot-command')).toHaveText('00000100');
+  await expect(page.getByTestId('robot-data')).toHaveText('00001000');
+  await expect(page.getByTestId('robot-status')).toHaveText('00000001');
+  await expect(win.locator('[data-cell="0,2"]')).toHaveAttribute('data-is', 'o');
+  await step(page, 2);
+  await expect(win.locator('[data-cell="0,2"]')).toHaveAttribute('data-is', '*');
+  await step(page, 2);
+  await expect(robot).toHaveAttribute('data-angle', '180');
+  await expect(page.getByTestId('robot-status')).toHaveText('00000001');
+});
+
+test('robot: the map is edited with the tools and kept in the browser', async ({ page }) => {
+  await pasteSource(page, '#start=robot.exe#\norg 100h\nret');
+  await emulate(page);
+  const win = page.locator('[data-win=robot]');
+  const cell = (at: string) => win.locator(`[data-cell="${at}"]`);
+  const robot = page.getByTestId('robot');
+  await cell('5,3').click();
+  await expect(cell('5,3')).toHaveAttribute('data-is', '.');
+  await win.getByRole('button', { name: 'Wall' }).click();
+  await expect(win.getByRole('button', { name: 'Wall' })).toHaveAttribute('aria-pressed', 'true');
+  await cell('5,3').click();
+  await expect(cell('5,3')).toHaveAttribute('data-is', '#');
+  await win.getByRole('button', { name: 'Robot' }).click();
+  await cell('3,3').click();
+  await cell('3,3').click();
+  await expect(robot).toHaveAttribute('data-at', '3,3');
+  await expect(robot).toHaveAttribute('data-angle', '90');
+  // a click beside the map chooses the eraser
+  await win.locator('.device-robot').click({ position: { x: 60, y: 208 } });
+  await cell('4,1').click();
+  await expect(cell('4,1')).toHaveAttribute('data-is', '.');
+  await cell('2,2').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Switch On All Lamps' }).click();
+  await expect(win.locator('[data-is="*"]')).toHaveCount(4);
+
+  await page.reload();
+  await emulate(page);
+  await expect(robot).toHaveAttribute('data-at', '3,3');
+  await expect(robot).toHaveAttribute('data-angle', '90');
+  await expect(cell('5,3')).toHaveAttribute('data-is', '#');
+  await expect(cell('4,1')).toHaveAttribute('data-is', '.');
+  await expect(win.locator('[data-is="*"]')).toHaveCount(4);
+});
+
+test('robot: the example switches on a lamp, walks on and stops at a key', async ({ page }) => {
+  await pasteSource(page, example('robot.asm'));
+  await emulate(page);
+  await page.getByRole('button', { name: 'run', exact: true }).click();
+  const win = page.locator('[data-win=robot]');
+  await expect(win.locator('[data-cell="0,2"]')).toHaveAttribute('data-is', '*');
+  await expect(page.getByTestId('robot')).not.toHaveAttribute('data-at', '0,1', { timeout: 20_000 });
+  await page.locator('[data-win=screen]').click();
+  await page.keyboard.press('q');
+  await expect(page.locator('[data-win=message]')).toContainText('PROGRAM HAS RETURNED CONTROL', { timeout: 10_000 });
+});
+
 test('a device opens from the menu, and an unknown one in #start= shows a message', async ({ page }) => {
   await pasteSource(page, '#start=nothere.exe#\norg 100h\nret');
   await emulate(page);

@@ -277,6 +277,13 @@ export const Icons: Record<string, (p: P) => JSX.Element> = {
       <path d="M7 7h2v2H7zM9 5h2v2H9z" fill="#00a000" />
     </Win>
   ),
+  appRobot: () => (
+    <Win>
+      <path d="M0 0h16v16H0z" fill="#ff0" />
+      <path d="M2 2h12v12H2z" fill="#00f" />
+      <path d="M4 7h5V4h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1H9V9H4z" fill="#fff" />
+    </Win>
+  ),
   msgStop: () => (
     <S size={16} vb="0 0 16 16">
       <circle cx="8" cy="8" r="6.5" fill="#c62828" stroke="#6d0f0f" />

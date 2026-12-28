@@ -127,9 +127,7 @@ function emulatorMenus(): MenuDef[] {
     },
     {
       label: 'virtual devices',
-      items: VIRTUAL_DEVICES.map(({ program, id }): MenuEntry => (id
-        ? { label: program, action: () => store.open(id) }
-        : { label: program, disabled: true, title: 'this device is not supported yet' })),
+      items: VIRTUAL_DEVICES.map(({ program, id }): MenuEntry => ({ label: program, action: () => store.open(id) })),
     },
     {
       label: 'virtual drive',

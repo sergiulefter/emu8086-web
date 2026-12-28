@@ -13,6 +13,7 @@ import { physical } from '../cpu/memory';
 import { displayedRange } from '../devices/vga/mode13';
 import { VIRTUAL_DEVICES, deviceByProgram, devicePorts, type DeviceId } from '../devices/virtual/list';
 import { Printer } from '../devices/virtual/printer';
+import { Robot, savedMap } from '../devices/virtual/robot';
 import { StepperMotor } from '../devices/virtual/stepper';
 import { Thermometer } from '../devices/virtual/thermometer';
 import { VgaState } from '../devices/virtual/vgaState';
@@ -56,6 +57,7 @@ export interface EditorApi {
 const LAYOUT_KEY = '8086studio.layout.v1';
 const DOC_KEY = '8086studio.document.v1';
 const SETTINGS_KEY = '8086studio.settings.v1';
+const ROBOT_KEY = '8086studio.robot.v1';
 
 export const DEFAULT_SOURCE = `; You may customize this and other start-up templates;
 ; this is the emu8086-web COM template.
@@ -136,6 +138,7 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     vga: { x: Math.max(10, vw - 172), y: 62, w: 160, h: 48 },
     thermometer: { x: Math.max(10, vw - 343), y: 12, w: 331, h: 565 },
     stepper: { x: Math.max(10, vw - 245), y: 122, w: 233, h: 222 },
+    robot: { x: Math.max(10, vw - 312), y: 12, w: 300, h: 299 },
   };
 }
 
@@ -171,17 +174,18 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   vga: 'VGA STATE',
   thermometer: 'thermometer & heater',
   stepper: 'stepper-motor',
+  robot: 'robot',
 };
 
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
   'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
-  'led', 'traffic', 'simple', 'printer', 'vga', 'thermometer', 'stepper',
+  'led', 'traffic', 'simple', 'printer', 'vga', 'thermometer', 'stepper', 'robot',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga', 'thermometer', 'stepper']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga', 'thermometer', 'stepper', 'robot']);
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -239,7 +243,7 @@ export class AppStore {
   loadedSource = '';
   bookmarks: number[] = [];
   /** Virtual devices that do something by themselves, while their windows are open. */
-  readonly devices: { printer?: Printer; vga?: VgaState; thermometer?: Thermometer; stepper?: StepperMotor } = {};
+  readonly devices: { printer?: Printer; vga?: VgaState; thermometer?: Thermometer; stepper?: StepperMotor; robot?: Robot } = {};
 
   constructor() {
     const layout = defaultLayout();
@@ -529,11 +533,17 @@ export class AppStore {
     if (id === 'vga') devices.vga ??= new VgaState(ports);
     if (id === 'thermometer') devices.thermometer ??= new Thermometer(ports, () => this.emit());
     if (id === 'stepper') devices.stepper ??= new StepperMotor(ports, () => this.emit());
+    if (id === 'robot') {
+      const robot = devices.robot ??= new Robot(ports, savedMap(loadJson(ROBOT_KEY)), () => {
+        saveJson(ROBOT_KEY, robot.map);
+        this.emit();
+      });
+    }
   }
 
   private disconnectDevice(id: WinId): void {
     this.session.machine.ports.connect(devicePorts(id), false);
-    if (id === 'printer' || id === 'vga' || id === 'thermometer' || id === 'stepper') {
+    if (id === 'printer' || id === 'vga' || id === 'thermometer' || id === 'stepper' || id === 'robot') {
       this.devices[id]?.close();
       delete this.devices[id];
     }
@@ -550,7 +560,7 @@ export class AppStore {
     this.active = 'emulator';
     this.emit();
     if (unknown.length) {
-      const available = VIRTUAL_DEVICES.filter((d) => d.id).map((d) => d.program).join(', ');
+      const available = VIRTUAL_DEVICES.map((d) => d.program).join(', ');
       this.showMessage({
         title: 'message', icon: 'info',
         text: `${unknown.join('\n')}\ncannot start this device.\n\navailable: ${available}`,

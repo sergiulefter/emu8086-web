@@ -143,7 +143,7 @@ is closed.
 | `VGA_STATE.exe` | 3DAh | sets the port to 0 and 255 in turn, one second each, so that a program that waits for the vertical retrace (bit 3) goes on |
 | `Thermometer.exe` | 125, 127 | port 125 holds the temperature as a signed byte, bit 0 of port 127 turns the heater on. The temperature rises a degree every 0.2 seconds with the heater on, up to 120, and otherwise goes a degree towards the air temperature every second. The program, the user (button) or both can switch the heater |
 | `Stepper_motor.exe` | 7 | bits 0–2 turn on three magnets that pull a rotor with eight teeth; a turn has 32 steps. The motor sets bit 7 when it has moved, after 0.11 seconds. A command that comes earlier replaces the one before |
-| `Robot.exe` | — | not supported yet |
+| `Robot.exe` | 9–11 | a robot on a map with walls and lamps. Commands in port 9: 1 step forward, 2 turn left, 3 turn right, 4 examine, 5 switch on a lamp, 6 switch off a lamp. Port 10 holds what was in front of it at the last 4: 0 nothing, 255 a wall or the edge, 7 a lamp that is on, 8 a lamp that is off. Port 11 is the status: bit 0 port 10 holds a result, bit 1 busy, bit 2 the command failed. A step takes 0.5 seconds, a turn 0.25. Choose the robot, the wall or the lamp and click on the map to edit it; the right button switches all lamps. The map is kept in the browser |
 
 Each time a program uses a port of an open device, the instruction limit of a Run starts again, so a loop that waits
 for a device keeps running.

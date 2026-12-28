@@ -5,6 +5,7 @@ import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/de
 import { Ports } from '../../src/devices/ports';
 import { ledText } from '../../src/devices/virtual/led';
 import { Printer } from '../../src/devices/virtual/printer';
+import { DEFAULT_MAP, MOVE_MS, Robot, TURN_MS, savedMap, type RobotMap } from '../../src/devices/virtual/robot';
 import { StepperMotor } from '../../src/devices/virtual/stepper';
 import { Thermometer } from '../../src/devices/virtual/thermometer';
 import { VgaState } from '../../src/devices/virtual/vgaState';
@@ -315,6 +316,116 @@ describe('stepper motor', () => {
     vi.advanceTimersByTime(1000); // the same value is not a new command
     expect([motor.position, moves()]).toEqual([31, 1]);
   }));
+});
+
+describe('robot', () => {
+  function withRobot(map: Partial<RobotMap>, act: (r: { robot: Robot; send: (c: number) => number[]; wait: (ms: number) => void; place: () => string }) => void) {
+    vi.useFakeTimers();
+    try {
+      const ports = new Ports();
+      const robot = new Robot(ports, { ...DEFAULT_MAP, ...map }, () => {});
+      const answer = () => [ports.read8(10), ports.read8(11)];
+      act({
+        robot,
+        /** Data and status right after the command. */
+        send: (command) => { ports.output(9, command, false); return answer(); },
+        wait: (ms) => { vi.advanceTimersByTime(ms); },
+        place: () => `${robot.x},${robot.y},${robot.facing} ${ports.read8(11)}`,
+      });
+      robot.close();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  // the same commands on the same map as recorded from EMU8086
+  it('answers like the one of EMU8086', () => withRobot({}, ({ send, wait, place }) => {
+    expect(place()).toBe('0,1,270 0');
+    expect(send(2)).toEqual([0, 2]);
+    wait(TURN_MS);
+    expect(place()).toBe('0,1,0 0');
+    expect(send(4)).toEqual([7, 1]); // a lamp that is on
+    expect(send(6)).toEqual([7, 1]);
+    expect(send(4)).toEqual([8, 1]); // off
+    expect(send(6)).toEqual([8, 5]); // already off
+    expect(send(1)).toEqual([8, 5]); // cannot move there
+    expect(send(5)).toEqual([8, 1]);
+    expect(send(5)).toEqual([8, 5]);
+    expect(send(7)).toEqual([8, 5]); // no such command
+    expect(send(0)).toEqual([8, 1]);
+    send(2);
+    wait(TURN_MS);
+    expect(send(4)).toEqual([0, 1]);
+    expect(send(5)).toEqual([0, 5]); // no lamp
+    expect(send(1)).toEqual([0, 3]);
+    wait(MOVE_MS - 1);
+    expect(place()).toBe('0,0,90 3');
+    wait(1);
+    expect(place()).toBe('0,0,90 1');
+    expect(send(4)).toEqual([255, 1]); // the edge of the map is a wall
+    expect(send(1)).toEqual([255, 5]);
+  }));
+
+  it('turns both ways and moves in all directions', () => withRobot({ x: 4, y: 3, facing: 0 }, ({ send, wait, robot }) => {
+    const went: string[] = [];
+    for (const turn of [2, 2, 2, 2, 3, 3, 3, 3]) {
+      send(turn);
+      expect(robot.turning).toBe(turn === 2 ? 1 : -1);
+      wait(TURN_MS);
+      const from = [robot.x, robot.y];
+      send(1);
+      wait(MOVE_MS);
+      went.push(`${robot.facing}:${robot.x - from[0]},${robot.y - from[1]}`);
+    }
+    expect(went).toEqual(['90:0,-1', '180:-1,0', '270:0,1', '0:1,0', '270:0,1', '180:-1,0', '90:0,-1', '0:1,0']);
+  }));
+
+  it('carries out a command that comes too early afterwards, and the same command again', () => withRobot({ x: 0, y: 5, facing: 0 }, ({ send, wait, robot, place }) => {
+    send(1);
+    expect(send(1)).toEqual([0, 6]);
+    expect([robot.x, robot.message]).toEqual([1, 'BUSY!']);
+    wait(MOVE_MS);
+    expect([robot.x, robot.message]).toEqual([2, '']);
+    expect(place()).toBe('2,5,0 2');
+    wait(MOVE_MS);
+    expect(place()).toBe('2,5,0 0');
+  }));
+
+  it('has a map that can be edited while the robot rests', () => withRobot({ x: 0, y: 0, facing: 0 }, ({ robot, send, wait }) => {
+    robot.edit(4, 4);
+    expect(robot.map.cells).toBe(DEFAULT_MAP.cells); // no tool chosen yet
+    const clicks = (n: number) => Array.from({ length: n }, () => { robot.edit(4, 4); return robot.cell(4, 4); }).join('');
+    robot.choose('wall');
+    expect(clicks(3)).toBe('#.#');
+    robot.choose('lamp');
+    expect(clicks(4)).toBe('*o.*');
+    robot.choose('robot');
+    const facing = Array.from({ length: 5 }, () => { robot.edit(4, 4); return robot.facing; });
+    expect(facing).toEqual([0, 90, 180, 270, 0]);
+    expect([robot.x, robot.y, robot.cell(4, 4)]).toEqual([4, 4, '.']);
+    robot.choose('robot'); // the same tool again is the eraser
+    robot.edit(4, 4);
+    robot.edit(0, 2);
+    expect([robot.tool, robot.visible, robot.cell(0, 2)]).toEqual(['eraser', false, '.']);
+    send(1);
+    expect(robot.visible).toBe(true);
+    robot.edit(4, 1);
+    expect([robot.message, robot.cell(4, 1)]).toEqual(['MOVING!', '#']);
+    wait(MOVE_MS);
+    robot.switchAllLamps(true);
+    expect(robot.map.cells).not.toContain('o');
+    robot.switchAllLamps(false);
+    expect(robot.map.cells).not.toContain('*');
+  }));
+
+  it('loads a saved map, and the default one when it is damaged', () => {
+    const map = { cells: '#'.repeat(53) + '.', x: 8, y: 5, facing: 90 };
+    expect(savedMap(map)).toEqual(map);
+    for (const bad of [null, {}, { ...map, cells: '#' }, { ...map, cells: 'x'.repeat(54) }, { ...map, x: 9 }, { ...map, y: 0.5 }, { ...map, facing: 45 }]) {
+      expect(savedMap(bad)).toEqual(DEFAULT_MAP);
+    }
+  });
 });
 
 describe('instruction limit', () => {

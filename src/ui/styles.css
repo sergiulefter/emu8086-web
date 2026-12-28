@@ -502,6 +502,16 @@ input.sunken:read-only { background: #fff; }
 .device-stepper svg { position: absolute; left: 0; top: 0; }
 .device-stepper text { font: 14px 'IBM VGA 8x14', monospace; }
 .device-stepper .state { font: bold 11px Verdana, 'DejaVu Sans', sans-serif; }
+.device-robot { flex: 1 1 auto; position: relative; overflow: hidden; background: #fff; color: #f00; font: 14px 'IBM VGA 8x14', monospace; }
+.device-robot > * { position: absolute; }
+.device-robot .map { left: 4px; top: 3px; box-sizing: content-box; outline: 1px solid #646464; outline-offset: -1px; touch-action: none; }
+.device-robot .cell { fill: transparent; }
+.device-robot .cell:hover { stroke: #000; stroke-dasharray: 3; stroke-dashoffset: 1; }
+.device-robot .message { left: 4px; top: 200px; line-height: 15px; pointer-events: none; }
+.device-robot button { top: 230px; padding: 0; border: 0; background: none; line-height: 0; }
+/* the frame of a chosen tool moves its picture by a pixel, as in EMU8086 */
+.device-robot button[aria-pressed='true'] { border: 1px solid #000; }
+.device-robot .ports { left: 0; top: 0; pointer-events: none; }
 
 .debug-log { flex: 1 1 auto; min-height: 0; margin: 0; overflow: auto; background: #fff; padding: 4px; font-family: var(--mono); font-size: 14px; line-height: 14px; white-space: pre-wrap; user-select: text; }
 

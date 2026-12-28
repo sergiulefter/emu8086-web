@@ -720,6 +720,89 @@ left  db 00000011b
       db 00000010b
 `,
   },
+  {
+    name: 'virtual device: robot',
+    fileName: 'robot.asm',
+    input: 'q',
+    expectScreen: 'press any key to stop the robot',
+    source: `; virtual device: a robot that takes commands from port 9, reports what it sees in
+; port 10 and its status in port 11.
+; this robot wanders about and switches on every lamp it finds.
+; click on the robot, the wall or the lamp below the map, then on the map to change it.
+#start=robot.exe#
+
+org 100h
+
+forward  equ 1          ; the commands
+left     equ 2
+right    equ 3
+examine  equ 4
+lamp_on  equ 5
+
+    mov dx, offset help
+    mov ah, 9
+    int 21h
+
+look:
+    mov ah, 1           ; stop when a key is pressed
+    int 16h
+    jnz stop
+
+    mov al, examine     ; what is in front of the robot?
+    call robot
+    in al, 10
+    cmp al, 8           ; 8: a lamp that is off
+    je lamp
+    cmp al, 0           ; 0: nothing. 7: a lamp that is on, 255: a wall
+    jne turn
+
+    mov al, forward
+    call robot
+    call ticks
+    test dl, 111b       ; turns now and then on a free way too
+    jnz look
+    jmp turn
+
+lamp:
+    mov al, lamp_on
+    call robot
+turn:
+    call ticks          ; the clock chooses the side
+    mov al, left
+    test dl, 1000b
+    jz side
+    mov al, right
+side:
+    call robot
+    jmp look
+
+stop:
+    mov ah, 0           ; take the key
+    int 16h
+    ret
+
+robot:                  ; gives the command in AL and waits until it is done
+    mov ah, al
+    mov al, 10b         ; bit 1 of the status means busy. it is set here first
+    out 11, al          ; because the robot may need a moment to see the command
+    mov al, ah
+    out 9, al
+busy:
+    in al, 11
+    test al, 10b        ; the robot clears it
+    jnz busy
+    ret
+
+ticks:                  ; DX = clock ticks, 18.2 in a second
+    push ax
+    mov ah, 0
+    int 1Ah
+    pop ax
+    ret
+
+help db 'press any key to stop the robot$'
+`,
+  },
 ];
 
 export const TEMPLATES = {

@@ -32,7 +32,7 @@ explicit message. Nothing is faked.
   version is always current. `.RADIX` and `#MEM` use source directives and the existing editor/emulator views;
   no feature-specific controls have been added. See `research/EMU8086_DIRECTIVE_UI_RESEARCH.md`.
 - **Menus** list the same items as EMU8086 4.08. Items that cannot work in a browser are greyed out with a tooltip:
-  keystroke macros, fasm, set output directory, most virtual devices and the virtual drive. The file menu has no
+  keystroke macros, fasm, set output directory and the virtual drive. The file menu has no
   recent-files list and no exit item.
 - **Fonts**: IBM VGA 8×14 stands in for the Windows "Terminal" font (cut to 8×12 in the ascii codes window, where
   some glyphs differ by a few pixels), and IBM VGA 9×16 is used for the screen (int10h.org, CC BY-SA 4.0).
@@ -46,7 +46,7 @@ explicit message. Nothing is faked.
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
   printer services (INT 17h, INT 21h/05h; the virtual printer on port 130 works).
-- Virtual devices other than the LED display, the traffic lights, simple i/o, the printer, VGA state, the thermometer and the stepper motor, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
+- Virtual devices that you write yourself, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
@@ -91,9 +91,11 @@ explicit message. Nothing is faked.
   their port only every 20 to 300 ms and miss what is written in between; here they react to every `OUT` at once,
   except where that interval is the speed of the device (thermometer, stepper motor).
   The label in `Simple.exe` that tells how often it reads the ports says so.
+- `Robot.exe` obeys every command. EMU8086's robot ignores a command that is the same as the one before it, and goes back
+  to its old direction at a lamp command after it has turned left from facing down, or right from facing right.
 - The paper of `Printer.exe` scrolls when it is full and keeps the last 2000 lines. EMU8086 prints below the edge of the
   window, where the text is lost, and also loses the character at the right edge before it starts a new line.
-- Step Back does not undo external events: keys typed, mouse movement, numbers typed in a virtual device, printed characters, *clear screen*, or edits made in the register,
+- Step Back does not undo external events: keys typed, mouse movement, numbers typed in a virtual device, printed characters, what the robot did, *clear screen*, or edits made in the register,
   memory, flags and variables windows. History holds 50 000 steps.
 - Each Run is limited to 5 000 000 instructions by default, counted from the last time the program read the mouse
   or used a virtual device (configurable in options, or unlimited). EMU8086 has no such limit; the limit keeps runaway loops from running indefinitely.
