@@ -840,8 +840,8 @@ class Assembler {
     }
     const v = this.val(o.disp, st.line);
     const d = v.v & 0xffff;
-    if (v.known && !v.reloc && v.v === 0 && rm !== 6) return [r | rm];
-    if (v.known && !v.reloc && v.v >= -128 && v.v <= 127) return [0x40 | r | rm, v.v & 0xff];
+    if (v.known && v.v === 0 && rm !== 6) return [r | rm];
+    if (v.known && v.v >= -128 && v.v <= 127) return [0x40 | r | rm, v.v & 0xff];
     return [0x80 | r | rm, d & 0xff, d >> 8];
   }
 
@@ -1015,7 +1015,7 @@ class Assembler {
           const v = this.imm(st, o, 2);
           // EMU8086 uses the short sign-extended form (6A ib) when the value fits: PUSH 3 is 6A 03
           const sv = this.val(o.expr, L);
-          if (sv.known && !sv.reloc && sv.v >= -128 && sv.v <= 127) return [0x6a, v & 0xff];
+          if (sv.known && sv.v >= -128 && sv.v <= 127) return [0x6a, v & 0xff];
           return [0x68, v & 0xff, v >> 8];
         }
         throw new AsmError(`${op}: register or memory operand expected`, L, o.col);
@@ -1031,8 +1031,8 @@ class Assembler {
           if (a.reg.size !== b.reg.size) throw new AsmError(`operands do not match: ${a.reg.name} and ${b.reg.name} have different sizes`, L, b.col);
           if (a.reg.size === 2 && a.reg.code === 0) return [0x90 + b.reg.code];
           if (a.reg.size === 2 && b.reg.code === 0) return [0x90 + a.reg.code];
-          // XCHG r/m, reg: the first register goes in r/m (MASM form)
-          return [a.reg.size === 1 ? 0x86 : 0x87, ...this.modrm(st, b.reg.code, a)];
+          // the second register goes in r/m: XCHG BX, CX is 87 D9
+          return [a.reg.size === 1 ? 0x86 : 0x87, ...this.modrm(st, a.reg.code, b)];
         }
         if (a.kind === 'mem') [a, b] = [b, a];
         const ra = a as RegOperand;
@@ -1056,9 +1056,9 @@ class Assembler {
         }
         this.regOrMem(st, b, op);
         if (a.kind === 'mem' && b.kind === 'mem') throw new AsmError('TEST cannot use two memory operands', L, b.col);
-        // TEST r/m, reg: with two registers the first goes in r/m (MASM form).
-        const reg = (b.kind === 'reg' ? b : a) as RegOperand;
-        const rm = b.kind === 'reg' ? a : b;
+        // with two registers the second goes in r/m: TEST BX, CX is 85 D9
+        const reg = (a.kind === 'reg' ? a : b) as RegOperand;
+        const rm = a.kind === 'reg' ? b : a;
         if (rm.kind === 'reg' && rm.reg.size !== reg.reg.size) throw new AsmError('operands do not match: different register sizes', L, rm.col);
         const size = rm.kind === 'reg' ? rm.reg.size : this.memSize(st, rm as MemOperand, reg);
         return [...this.segPrefix(rm), size === 1 ? 0x84 : 0x85, ...this.modrm(st, reg.reg.code, rm as RegOperand | MemOperand)];
@@ -1228,7 +1228,7 @@ class Assembler {
       this.imm(st, b, 2); // range check
       const v = this.val(b.expr, L);
       const w = v.v & 0xffff;
-      if (v.known && !v.reloc && (w <= 0x7f || w >= 0xff80)) {
+      if (v.known && (w <= 0x7f || w >= 0xff80)) {
         return [...this.segPrefix(a), 0x83, ...this.modrm(st, n, a), v.v & 0xff];
       }
       return [...this.segPrefix(a), 0x81, ...this.modrm(st, n, a), ...le16(this.imm(st, b, 2))];

@@ -37,6 +37,11 @@ describe('disassembler round trip', () => {
         expect(d.text).toMatch(/, 0[0-9A-F]{2}h$/);
         return;
       }
+      if (bytes[0] >= 0x84 && bytes[0] <= 0x87 && bytes[1] >= 0xc0) {
+        // EMU8086 assembles XCHG CL, DL as 86 CA and shows it as XCHG DL, CL
+        expect(d.text.toLowerCase()).toBe(line.replace(/ (\w+), (\w+)/, ' $2, $1'));
+        return;
+      }
       expect(hexOf(`org 100h\n${d.text}`)).toBe(rest);
     });
   }
