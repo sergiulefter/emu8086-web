@@ -344,3 +344,21 @@ values and speed. The example of each device was also run in EMU8086 4.08 with i
 robot's map editor could not be operated there by the test scripts, so they follow the source code that comes with
 EMU8086. In the production build all eight devices were open at the same time in Chromium and Firefox while one program
 used all of them. The remaining differences are listed in [known differences](KNOWN_UI_DIFFERENCES.md).
+
+## Release verification for v3.3.0 — EXE programs (2026-12-31)
+
+Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **646 / 646 passed**. The optional hardware-conformance suite was skipped; the CPU code has not changed since v3.1.1. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=8` | **162 / 162 passed** |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+66 programs were assembled with EMU8086 4.08 and with emu8086-web on the same computer. The files of 56 are the same
+byte for byte, 39 of them EXE files with their header and relocations. The other 10 use code that EMU8086 builds wrongly
+or that is not supported here; see [known differences](KNOWN_UI_DIFFERENCES.md#exe-programs). 25 of the programs are kept
+in `fixtures/emu8086` as tests. The registers and memory at the start of an EXE program were read from inside a program
+running in EMU8086. Its seven examples with segments run to the end here. In the production build both new EXE examples
+were compiled, saved and run in Chromium and Firefox.

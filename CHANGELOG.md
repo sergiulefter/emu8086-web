@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.3.0 — 2026-12-31
+
+- **EXE programs:** programs can have several segments, written with `SEGMENT` and `ENDS` or with `.model`, `.stack`,
+  `.data` and `.code`. `@data`, `SEG`, `.startup` and `.exit` work too. Programs that work in EMU8086
+  4.08 give the same `.exe` file, byte for byte, and start with the same registers and memory.
+- **new → exe template** is enabled, and the **examples** menu has two EXE programs. You can save an EXE program with
+  **view → save executable file** in the assembler status window, and open `.exe` files with **Load** in the emulator.
+- The source window, break points, **variables**, **symbol table** and **listing** work with several segments. The symbol
+  table shows the segment of each name.
+- `CALL` and `JMP FAR PTR` reach another segment, which EMU8086 cannot do. The other differences for EXE programs are
+  listed in [known differences](docs/KNOWN_UI_DIFFERENCES.md#exe-programs).
+- COM programs can use `.model tiny`, `.data` and `.code`, or one `SEGMENT`, as in EMU8086.
+- `XCHG` and `TEST` with two registers, and small offsets in BIN programs, have the same machine code as in EMU8086.
+
 ## 3.2.0 — 2026-12-28
 
 - **Virtual devices:** all eight devices of EMU8086 4.08 work. Programs control them with `IN` and `OUT` on the same
