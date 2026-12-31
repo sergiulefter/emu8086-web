@@ -2,7 +2,7 @@
   "name": "emu8086-web",
   "private": true,
   "version": "3.3.0",
-  "description": "Free, open-source 8086 emulator, assembler and debugger that runs in your browser. Inspired by EMU8086.",
+  "description": "Run EMU8086 programs online on Windows, macOS and Linux. Free web-based 8086 emulator, assembler and debugger with step back and virtual devices.",
   "type": "module",
   "license": "GPL-3.0-only",
   "scripts": {

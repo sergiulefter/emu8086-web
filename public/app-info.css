@@ -39,6 +39,7 @@ body.emulator-page {
 
 @media (max-width: 719px) {
   .app-info { padding: 4px 12px; font-size: 14px; }
+  .app-info p { line-height: 1.2; }
   .app-info p span { display: none; }
   .app-info nav { flex: 1 0 auto; justify-content: space-between; }
   .app-info a { min-height: 44px; }
