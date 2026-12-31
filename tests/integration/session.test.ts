@@ -4,7 +4,7 @@ import { EmulatorSession, type Scheduler, type SessionEvent } from '../../src/de
 import { physical } from '../../src/cpu/memory';
 
 /** Deterministic scheduler: each tick advances a virtual clock so batches end on the deadline. */
-function fakeScheduler() {
+function manualScheduler() {
   const queue: (() => void)[] = [];
   let t = 0;
   const s: Scheduler & { flush(maxTicks?: number): number } = {
@@ -21,7 +21,7 @@ function fakeScheduler() {
 }
 
 function session(src: string) {
-  const sched = fakeScheduler();
+  const sched = manualScheduler();
   const s = new EmulatorSession(sched);
   const r = assemble(src);
   expect(r.ok).toBe(true);

@@ -90,7 +90,7 @@ test('menus open, navigate and run real commands', async ({ page }) => {
   await emu.getByRole('menuitem', { name: 'view' }).click();
   await page.getByRole('menuitem', { name: 'flags', exact: true }).click();
   await expect(page.getByTestId('flags')).toContainText('IF 1');
-  // unsupported items are visibly disabled, not fake
+  // unsupported items are visibly disabled
   await emu.getByRole('menuitem', { name: 'virtual drive' }).click();
   await expect(page.getByRole('menuitem', { name: 'boot from virtual floppy' })).toHaveAttribute('aria-disabled', 'true');
   await page.keyboard.press('Escape');

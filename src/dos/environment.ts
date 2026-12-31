@@ -313,7 +313,7 @@ export class DosEnvironment {
   }
 
   private unsupported(what: string): void {
-    this.stop('unsupported', `${what} is not supported by emu8086-web. Execution stopped (no fake result was produced).`);
+    this.stop('unsupported', `${what} is not supported by emu8086-web. Execution stopped.`);
   }
 
   private service(c: CPU, vector: number, stubIp: number): void {
@@ -427,7 +427,7 @@ export class DosEnvironment {
           return;
         }
         if ((al & 0x7f) > 3 && (al & 0x7f) !== 7) {
-          this.stop('unsupported', `video mode ${hex2(al)}h is not supported by emu8086-web (it has text modes 00h-03h and 07h, and graphics mode 13h). Execution stopped (no fake result was produced).`);
+          this.stop('unsupported', `video mode ${hex2(al)}h is not supported by emu8086-web (it has text modes 00h-03h and 07h, and graphics mode 13h). Execution stopped.`);
           return;
         }
         s.setMode((al & 0x7f) === 7 ? 3 : al & 0x7f);

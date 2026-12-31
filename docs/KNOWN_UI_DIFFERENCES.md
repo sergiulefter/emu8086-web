@@ -2,7 +2,7 @@
 
 emu8086-web reproduces the EMU8086 4.08 classroom workflow. It is not a byte-for-byte clone. This file lists
 every known difference. "Not supported" always means the control is greyed out, or the action stops with an
-explicit message. Nothing is faked.
+explicit message.
 
 ## Deliberate differences
 - **Host**: the application runs in a browser tab. The task bar at the bottom is an addition: in-page windows need
