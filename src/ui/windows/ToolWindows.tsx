@@ -23,7 +23,7 @@ export function SourceWindow() {
   const bpLines = new Set<number>();
   if (m.program) {
     for (const e of m.program.result.sourceMap) {
-      if (m.breakpoints.has(physical(m.program.loadSegment, e.address))) bpLines.add(e.line);
+      if (m.breakpoints.has(physical(m.program.loadSegment + e.segment, e.address))) bpLines.add(e.line);
     }
   }
   useLayoutEffect(() => {
@@ -377,7 +377,7 @@ export function VarsWindow() {
   const [edit, setEdit] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const current = vars.find((v) => v.name === sel) ?? vars[0];
-  const seg = m.program?.loadSegment ?? 0;
+  const segOf = (v: { segment: number }) => (m.program?.loadSegment ?? 0) + v.segment;
   const sizeOf = (name: string, def: number) => sizeOverride[name] ?? def;
   const countOf = (name: string, def: number) => elements[name] ?? Math.min(def, 16);
   const asOf = (name: string, size: number): ShowAs => showAs[name] ?? (size === 1 ? 'hex' : 'hex');
@@ -388,7 +388,7 @@ export function VarsWindow() {
     const parts = [];
     for (let i = 0; i < n; i++) {
       let val = 0;
-      for (let b = size - 1; b >= 0; b--) val = val * 256 + m.mem.read8(physical(seg, v.value + i * size + b));
+      for (let b = size - 1; b >= 0; b--) val = val * 256 + m.mem.read8(physical(segOf(v), v.value + i * size + b));
       parts.push(fmt(val, size, asOf(v.name, size)));
     }
     return parts.join(', ');
@@ -438,7 +438,7 @@ export function VarsWindow() {
                 setErr(r.diagnostics[0]?.message ?? 'invalid value');
                 return;
               }
-              for (let i = 0; i < r.bytes.length; i++) m.mem.write8(physical(seg, current.value + i), r.bytes[i]);
+              for (let i = 0; i < r.bytes.length; i++) m.mem.write8(physical(segOf(current), current.value + i), r.bytes[i]);
               s.session.revision++;
               setEdit(null);
               store.emit();
@@ -461,19 +461,21 @@ export function SymbolsWindow() {
   const s = useStore();
   const r = s.session.machine.program?.result ?? s.lastAssembly;
   const syms = [...(r?.symbols ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  const segments = syms.some((x) => x.kind === 'segment');
   return (
     <Window id="symbols" title="symbol table" icon={<Icons.appTool />}>
       <div className="plain-list sunken" style={{ margin: 4 }}>
         <table>
-          <thead><tr><th>name</th><th>offset</th><th>size</th><th>elements</th><th>type</th><th>line</th></tr></thead>
+          <thead><tr><th>name</th>{segments && <th>segment</th>}<th>offset</th><th>size</th><th>elements</th><th>type</th><th>line</th></tr></thead>
           <tbody>
             {syms.map((x) => (
               <tr key={x.name}>
                 <td>{x.name}</td>
-                <td>{x.kind === 'const' ? '-' : hex4(x.value)}</td>
+                {segments && <td>{x.kind === 'segment' ? hex4(x.value) : x.segmentName || '-'}</td>}
+                <td>{x.kind === 'const' || x.kind === 'segment' ? '-' : hex4(x.value)}</td>
                 <td>{x.kind === 'var' ? x.size : '-'}</td>
                 <td>{x.kind === 'var' ? x.count : '-'}</td>
-                <td>{x.kind === 'const' ? `CONST ${x.value}` : x.kind === 'var' ? (x.size === 1 ? 'BYTE' : x.size === 2 ? 'WORD' : 'DWORD') : x.kind === 'proc' ? 'PROC' : 'LABEL'}</td>
+                <td>{x.kind === 'const' ? `CONST ${x.value}` : x.kind === 'var' ? (x.size === 1 ? 'BYTE' : x.size === 2 ? 'WORD' : 'DWORD') : x.kind === 'proc' ? 'PROC' : x.kind === 'segment' ? 'SEGMENT' : 'LABEL'}</td>
                 <td>{x.line}</td>
               </tr>
             ))}
@@ -492,9 +494,11 @@ export function ListingWindow() {
   const byLine = new Map<number, { address: number; bytes: number[] }[]>();
   if (r) {
     for (const e of r.sourceMap) {
-      const bytes = Array.from(r.bytes.subarray(e.address - r.origin, e.address - r.origin + e.length));
+      // position in the program, as in EMU8086's listing: offsets start again in every segment
+      const address = e.segment * 16 + e.address;
+      const bytes = Array.from(r.bytes.subarray(address - r.origin, address - r.origin + e.length));
       const list = byLine.get(e.line) ?? [];
-      list.push({ address: e.address, bytes });
+      list.push({ address, bytes });
       byLine.set(e.line, list);
     }
   }
@@ -505,7 +509,7 @@ export function ListingWindow() {
     // a macro call or INCLUDE line owns all the code it expands to (EMU8086 lists it on that line)
     const all = entries?.flatMap((e) => e.bytes) ?? [];
     const hexBytes = first ? all.slice(0, 6).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ') + (all.length > 6 ? '…' : '') : '';
-    out.push(`${String(i + 1).padStart(4)}  ${first ? hex4(first.address) : '    '}  ${hexBytes.padEnd(19)} ${line}`);
+    out.push(`${String(i + 1).padStart(4)}  ${first ? first.address.toString(16).toUpperCase().padStart(4, '0') : '    '}  ${hexBytes.padEnd(19)} ${line}`);
   });
   return (
     <Window id="listing" title="listing" icon={<Icons.appTool />}>

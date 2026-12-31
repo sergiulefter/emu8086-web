@@ -8,7 +8,7 @@ rendering run in the browser tab; there is no backend.
                                      │
                                      ▼
                      Machine.load ─► DosEnvironment.initMachine (IVT, BDA, ROM stubs, video mode 3)
-                                     │      loadCom (PSP, stack, CS=DS=ES=SS=0700) / loadBin
+                                     │      loadCom (PSP, stack, CS=DS=ES=SS=0700) / loadExe / loadBin
                                      ▼
  UI ◄── EmulatorSession ◄── Machine.step()  ──► CPU.step() ──► Memory (1 MiB, write journal)
   │        (run scheduler,        │                  │
@@ -22,9 +22,9 @@ rendering run in the browser tab; there is no backend.
 
 | Module | Responsibility | Key contracts |
 |---|---|---|
-| `src/assembler` | Lexer (native EMU8086 numeric notation), expression and operand parser, multi-pass encoder with jump relaxation | `assemble(source) → {ok, bytes, origin, entry, outputType, sourceMap[], symbols[], diagnostics[], notes[], binf, devices[]}` |
+| `src/assembler` | Lexer (native EMU8086 numeric notation), expression and operand parser, multi-pass encoder with jump relaxation | `assemble(source) → {ok, bytes, origin, entry, outputType, exe?, sourceMap[], symbols[], diagnostics[], notes[], binf, devices[]}` |
 | `src/cpu` | 8086 interpreter (`step()` = exactly one instruction including prefixes and REP iterations), memory, disassembler | `cpu.step()`, `CpuFault`, `memory.journal` |
-| `src/dos` | Emulated PC/DOS environment: IVT pointing to ROM stubs at F400:xxxx, BIOS data area, PSP, loaders and INT 10h/16h/21h… services | `loadCom`, `loadBin`, `service(vector)` → `pending {stop | waiting | sleepMs}` |
+| `src/dos` | Emulated PC/DOS environment: IVT pointing to ROM stubs at F400:xxxx, BIOS data area, PSP, loaders and INT 10h/16h/21h… services | `loadCom`, `loadExe`, `loadBin`, `service(vector)` → `pending {stop | waiting | sleepMs}` |
 | `src/devices/vga` | Colour text mode over RAM (`B8000h`, 2 bytes/cell), CP437, palette, BIOS teletype/scroll primitives; graphics mode 13h over RAM (`A0000h`, 1 byte/pixel) with the default VGA palette, and characters painted into it (`GraphicsTextScreen`, 8x8 glyphs) | `TextScreen.getCell(row, col)` and `renderMode13(bytes, rgba)` read RAM; never a separate buffer |
 | `src/devices/mouse.ts` | Pointer state behind INT 33h, set by the screen window in the coordinates of the current video mode | `mouse.move(u, v, buttons)`; an external event, not undone by Step Back |
 | `src/devices/ports.ts` | The 65536 I/O ports: one byte each, kept across reset | `cpu.ports`; `ports.journal` for Step Back |

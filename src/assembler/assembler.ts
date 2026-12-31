@@ -7,6 +7,7 @@
  * jump sizes are stable → final pass emits bytes, diagnostics and the
  * source map used by the debugger.
  */
+import { MAX_EXE_IMAGE, type Relocation } from './exe';
 import { lexLine, type Token } from './lexer';
 import { parseMemoryPresets } from './memoryPresets';
 import { preprocess, type IncludeFiles, type SourceLine } from './preprocess';
@@ -42,12 +43,34 @@ interface Stmt {
   size: number;
   longJump: boolean;
   parsedOps?: Operand[];
+  /** Index of the segment holding the statement. */
+  seg: number;
+  /** After the ENDS of that segment: placed there, but not counted in the size of a stack. */
+  afterEnds: boolean;
+}
+
+interface Segment {
+  /** Empty for the code before the first segment. */
+  name: string;
+  /** Position of offset 0 in the image (a multiple of 16). */
+  base: number;
+  /** End of the last byte, as an offset in the segment. */
+  size: number;
+  stack: boolean;
+  /** Made by .DATA, .CODE or .STACK. */
+  simplified: boolean;
+  line: number;
+  col: number;
 }
 
 interface Sym {
   name: string;
-  kind: 'label' | 'var' | 'const' | 'proc';
+  kind: 'label' | 'var' | 'const' | 'proc' | 'segment';
   value: number;
+  /** Segment of the address (index); undefined for plain numbers. */
+  seg?: number;
+  /** Set on a constant defined as a segment address. */
+  para?: number;
   known: boolean;
   reloc: boolean;
   size: number;
@@ -65,19 +88,23 @@ interface Val {
   v: number;
   known: boolean;
   reloc: boolean;
+  /** Segment (index) when the value is an address. */
+  seg?: number;
+  /** Net number of segment addresses in the value: 1 needs a relocation, `data2 - data1` has 0. */
+  para?: number;
 }
 
 const DATA_DIRECTIVES: Record<string, number> = { DB: 1, DW: 2, DD: 4 };
 const IGNORED_DIRECTIVES = new Set(['NAME', 'TITLE', 'PAGE', 'ASSUME', '.8086', '.186', 'SUBTTL', '.LIST', '.NOLIST']);
+const SEGMENT_DIRECTIVES = new Set(['SEGMENT', 'ENDS', '.MODEL', '.DATA', '.CODE', '.STACK', '.STARTUP', '.EXIT']);
+const SEGMENT_ATTRIBUTES = new Set(['BYTE', 'WORD', 'DWORD', 'PARA', 'PAGE', 'PUBLIC', 'PRIVATE', 'COMMON', 'STACK', 'MEMORY', 'USE16']);
+/** .STACK without a size. */
+const DEFAULT_STACK = 0x100;
 const UNSUPPORTED_DIRECTIVES: Record<string, string> = {
-  SEGMENT: 'SEGMENT/ENDS (EXE programs) are not supported yet; write a COM program starting with ORG 100h',
-  ENDS: 'SEGMENT/ENDS (EXE programs) are not supported yet; write a COM program starting with ORG 100h',
-  '.MODEL': 'simplified segment directives (.MODEL/.DATA/.CODE/.STACK) are not supported yet; write a COM program starting with ORG 100h',
-  '.DATA': 'simplified segment directives (.MODEL/.DATA/.CODE/.STACK) are not supported yet; write a COM program starting with ORG 100h',
-  '.CODE': 'simplified segment directives (.MODEL/.DATA/.CODE/.STACK) are not supported yet; write a COM program starting with ORG 100h',
-  '.STACK': 'simplified segment directives (.MODEL/.DATA/.CODE/.STACK) are not supported yet; write a COM program starting with ORG 100h',
-  '.STARTUP': '.STARTUP is not supported yet',
-  '.EXIT': '.EXIT is not supported yet; use MOV AX, 4C00h / INT 21h',
+  GROUP: 'GROUP is not supported',
+  '.DATA?': '.DATA? is not supported; use .DATA',
+  '.CONST': '.CONST is not supported; use .DATA',
+  '.FARDATA': '.FARDATA is not supported; use .DATA',
   LABEL: 'the LABEL directive is not supported; use "name:" or a DB/DW variable',
   EXTRN: 'EXTRN/PUBLIC (multi-module programs) are not supported',
   PUBLIC: 'EXTRN/PUBLIC (multi-module programs) are not supported',
@@ -117,11 +144,12 @@ export const MNEMONICS = new Set<string>([
 ]);
 export const DIRECTIVES = new Set<string>([
   'ORG', 'DB', 'DW', 'DD', 'EQU', 'PROC', 'ENDP', 'END', 'DUP', 'OFFSET', 'PTR', 'BYTE', 'WORD', 'DWORD',
-  'SHORT', 'NEAR', 'FAR', '.RADIX', 'INCLUDE', 'MACRO', 'ENDM', 'LOCAL', ...IGNORED_DIRECTIVES, ...Object.keys(UNSUPPORTED_DIRECTIVES),
+  'SHORT', 'NEAR', 'FAR', '.RADIX', 'INCLUDE', 'MACRO', 'ENDM', 'LOCAL', ...IGNORED_DIRECTIVES, ...SEGMENT_DIRECTIVES, ...Object.keys(UNSUPPORTED_DIRECTIVES),
 ]);
 
 // HIGH, LOW, LENGTH, SIZE, TYPE and MOD are not EMU8086 operators, so they are free names (`size = ($ - x1) / 2`)
 const RESERVED = new Set<string>([...MNEMONICS, ...DIRECTIVES, 'SEG']);
+RESERVED.delete('GROUP'); // a common name, and only a directive after another name
 RESERVED.delete('WAIT'); // not an instruction in EMU8086 4.08, so it is a free name there; alone it still assembles as 9B here
 
 export interface AssembleOptions {
@@ -153,8 +181,25 @@ class Assembler {
   private outputTypeLine = 0;
   private sawOrg100 = false;
   private endLabel: { expr: Expr; line: number; col: number } | null = null;
+  /** The first one holds what comes before the first SEGMENT; it is the only one in most COM programs. */
+  private segs: Segment[] = [{ name: '', base: 0, size: 0, stack: false, simplified: false, line: 0, col: 0 }];
+  private curSeg = 0;
+  /** Name of the open SEGMENT, for ENDS. */
+  private openSegment: string | null = null;
+  private afterEnds = false;
+  /** .MODEL TINY is a COM program, with or without ORG 100h. */
+  private tiny = false;
+  private model = false;
+  /** Offset of the first statement. */
+  private start = 0;
+  private kind: OutputType = 'com';
+  /** Segment names and SEG are numbers here; in a program with one segment they stand for CS. */
+  private segmented = false;
+  /** Positions, in the statement being encoded, of words holding a segment address (negative: from its end). */
+  private relocAt: number[] = [];
   private final = false;
   private here = 0;
+  private hereSeg = 0;
   private changed = false;
   private readonly symbolKinds: SymbolKindLookup = (name) => {
     const s = this.syms.get(name);
@@ -315,8 +360,8 @@ class Assembler {
     const make = /^MAKE_(COM|BIN|BOOT|EXE)$/.exec(key);
     if (make) {
       if (this.outputType) throw new AsmError('output type is set here again!', line, col, trimmed.length);
-      if (make[1] === 'EXE') throw new AsmError('#make_exe#: EXE output is not supported yet; use #make_com# with ORG 100h', line, col, trimmed.length);
-      this.outputType = make[1] === 'COM' ? 'com' : 'bin';
+      if (make[1] === 'EXE') this.outputType = 'exe';
+      else this.outputType = make[1] === 'COM' ? 'com' : 'bin';
       this.outputTypeLine = line;
       if (make[1] === 'BOOT') {
         this.binf.LOAD_SEGMENT = 0; this.binf.LOAD_OFFSET = 0x7c00; this.binf.CS = 0; this.binf.IP = 0x7c00;
@@ -347,7 +392,7 @@ class Assembler {
 
   private newStmt(line: number, col: number, op: string, endCol: number, procFar: boolean): Stmt {
     return {
-      line, col, op, prefixes: [], args: [], endCol, procFar, address: 0, size: 0, longJump: false,
+      line, col, op, prefixes: [], args: [], endCol, procFar, address: 0, size: 0, longJump: false, seg: this.curSeg, afterEnds: this.afterEnds,
       ...(this.curFrom ? { from: this.curFrom, src: this.curText } : {}),
     };
   }
@@ -430,6 +475,24 @@ class Assembler {
         }
         return false;
       }
+      if (d === 'SEGMENT') {
+        this.checkName(first, line);
+        let stack = first.upper === 'STACK';
+        for (const t of toks.slice(k + 2)) {
+          if (t.kind === 'str') continue; // the class name
+          if (!SEGMENT_ATTRIBUTES.has(t.upper)) throw new AsmError(`SEGMENT: unknown attribute '${t.text}'`, line, t.col, t.text.length);
+          if (t.upper === 'STACK') stack = true;
+        }
+        this.startSegment(first, line, endCol, stack, false);
+        this.openSegment = first.upper;
+        return false;
+      }
+      if (d === 'ENDS') {
+        if (this.openSegment !== first.upper) throw new AsmError(`mismatched: ${first.text} ENDS`, line, first.col, first.text.length);
+        this.openSegment = null;
+        this.afterEnds = true;
+        return false;
+      }
       if (UNSUPPORTED_DIRECTIVES[d] && !MNEMONICS.has(first.upper)) {
         throw new AsmError(UNSUPPORTED_DIRECTIVES[d], line, second.col, second.text.length);
       }
@@ -454,6 +517,10 @@ class Assembler {
       return true;
     }
     if (IGNORED_DIRECTIVES.has(op)) return false;
+    if (SEGMENT_DIRECTIVES.has(op)) {
+      this.parseSegmentDirective(opTok, rest, line, endCol, procFar);
+      return false;
+    }
     if (UNSUPPORTED_DIRECTIVES[op]) throw new AsmError(UNSUPPORTED_DIRECTIVES[op], line, opTok.col, opTok.text.length);
     if (op === 'ENDP' && rest.length === 0) {
       // EMU8086 accepts a bare ENDP: it closes the innermost PROC (its examples use it, nested PROCs included)
@@ -478,6 +545,99 @@ class Assembler {
     return false;
   }
 
+  /** Opens a segment. What follows its ENDS, up to the next SEGMENT, still belongs to it, as in EMU8086. */
+  private startSegment(name: Token, line: number, endCol: number, stack: boolean, simplified: boolean): void {
+    const sym = this.defineSymbol(name, line, 'segment', 0);
+    this.segs.push({ name: name.upper, base: 0, size: 0, stack, simplified, line, col: name.col });
+    this.curSeg = this.segs.length - 1;
+    this.afterEnds = false;
+    sym.seg = this.curSeg;
+    const st = this.newStmt(line, name.col, '=SEG', endCol, false);
+    st.opTok = name;
+    this.stmts.push(st);
+  }
+
+  private parseSegmentDirective(t: Token, rest: Token[], line: number, endCol: number, procFar: boolean): void {
+    switch (t.upper) {
+      case 'SEGMENT':
+        throw new AsmError('SEGMENT needs a name before it (e.g. "data SEGMENT")', line, t.col, t.text.length);
+      case 'ENDS':
+        if (!this.openSegment || rest.length) throw new AsmError('ENDS without matching SEGMENT', line, t.col, t.text.length);
+        this.openSegment = null;
+        this.afterEnds = true;
+        return;
+      case '.MODEL':
+        this.model = true;
+        this.tiny = rest[0]?.upper === 'TINY';
+        return;
+      case '.DATA':
+      case '.CODE':
+      case '.STACK': {
+        this.openSegment = null;
+        const name = t.upper.slice(1);
+        this.startSegment({ ...t, text: name, upper: name }, line, endCol, name === 'STACK', true);
+        if (name !== 'STACK') return;
+        break;
+      }
+      case '.STARTUP':
+        this.defineSymbol({ ...t, text: 'STARTUP', upper: 'STARTUP' }, line, 'label', 0);
+        break;
+    }
+    const st = this.newStmt(line, t.col, t.upper, endCol, procFar);
+    st.opTok = t;
+    if (t.upper === '.STACK') st.args = rest.length ? [rest] : [];
+    if (t.upper === '.STARTUP') st.label = { name: 'STARTUP', col: t.col };
+    this.stmts.push(st);
+  }
+
+  /** The kind of file, known once everything is parsed: it decides what segments mean. */
+  private chooseOutput(): void {
+    const many = this.segs.length > 1;
+    const simplified = this.segs.some((s) => s.simplified);
+    this.kind = this.outputType ?? (this.sawOrg100 || this.tiny ? 'com' : this.model || simplified || (many && this.endLabel) ? 'exe' : 'bin');
+    if (this.kind === 'com' && (simplified || this.tiny)) this.start = 0x100;
+    this.segmented = this.kind === 'exe' || (this.kind === 'bin' && many);
+    if (this.outputType === 'exe' && this.sawOrg100) {
+      this.diags.push({ severity: 'error', message: 'EXE file not built: ORG 100h is for COM programs, remove it', line: this.outputTypeLine, col: 1, length: 1 });
+    }
+    if (!many) return;
+    if (this.kind === 'bin' && !this.outputType) {
+      this.warn('there is no END with a start label, so this is a BIN program (EMU8086 does the same); write END start, with the name of your first label, to build an EXE program',
+        this.segs[1].line, this.segs[1].col, this.segs[1].name.length);
+    }
+    if (this.kind !== 'com') return;
+    if (!simplified) {
+      const second = this.segs[2];
+      if (second) {
+        this.diags.push({
+          severity: 'error', message: 'a COM program has one segment: move this into the first one, or remove ORG 100h to build an EXE program',
+          line: second.line, col: second.col, length: second.name.length,
+        });
+      }
+      return;
+    }
+    // .DATA, .CODE and .STACK in a COM program, as EMU8086 does it: .CODE is a label, .DATA a jump to it over the
+    // variables, .STACK nothing
+    for (const st of this.stmts) {
+      st.seg = 0;
+      if (st.op === '.STACK') st.op = '';
+      if (st.op !== '=SEG') continue;
+      const name = st.opTok!.upper;
+      st.op = '';
+      if (name === 'CODE') st.label = { name, col: st.col };
+      else if (name === 'DATA' && this.syms.has('CODE')) {
+        st.op = 'JMP';
+        st.args = [[{ ...st.opTok!, kind: 'ident', text: 'CODE', upper: 'CODE' }]];
+      }
+    }
+    this.segs.length = 1;
+    for (const s of [...this.syms.values()]) {
+      if (s.kind === 'segment' && s.name === 'CODE') Object.assign(s, { kind: 'label', reloc: true });
+      else if (s.kind === 'segment') this.syms.delete(s.name);
+      if (s.seg !== undefined) s.seg = 0;
+    }
+  }
+
   private checkOrg(st: Stmt): void {
     if (st.args.length !== 1 || st.args[0].length === 0) throw new AsmError('ORG needs one address operand (e.g. ORG 100h)', st.line, st.col, 3);
     const p = new ExprParser(st.args[0], st.line, st.endCol);
@@ -495,7 +655,8 @@ class Assembler {
   private defineSymbol(t: Token, line: number, kind: Sym['kind'], size: number): Sym {
     const existing = this.syms.get(t.upper);
     if (existing) throw new AsmError(`duplicate declaration of: ${t.text} (first declared on line ${existing.line})`, line, t.col, t.text.length);
-    const s: Sym = { name: t.upper, kind, value: 0, known: false, reloc: kind !== 'const', size, count: 1, line, col: t.col };
+    const s: Sym = { name: t.upper, kind, value: 0, known: false, reloc: kind !== 'const' && kind !== 'segment', size, count: 1, line, col: t.col };
+    if (kind !== 'const') s.seg = this.curSeg;
     this.syms.set(t.upper, s);
     return s;
   }
@@ -551,15 +712,20 @@ class Assembler {
         const v = e.chars.length === 1 ? e.chars[0] : (e.chars[0] << 8) | e.chars[1];
         return { v, known: true, reloc: false };
       }
-      case 'here': return { v: this.here, known: true, reloc: true };
+      case 'here': return { v: this.here, known: true, reloc: true, seg: this.hereSeg };
       case 'undef': return { v: 0, known: true, reloc: false };
       case 'sym': {
         // EMU8086 reads `$3` as `$ + 3` (its tutorial: "jmp $3+2 ; skip over next 3 bytes + itself")
         const dollar = /^\$(\d+)$/.exec(e.name);
         if (dollar && !this.syms.has(e.name)) return { v: this.here + parseInt(dollar[1], 10), known: true, reloc: false };
-        const s = this.syms.get(e.name);
+        const simplified = /^@(DATA|CODE)$/.exec(e.name)?.[1];
+        const s = this.syms.get(e.name) ?? (simplified && this.segmented ? this.syms.get(simplified) : undefined);
         if (!s) {
           if (this.final) {
+            if (simplified) {
+              throw new AsmError(this.segmented ? `${e.name}: there is no .${simplified} segment`
+                : `${e.name} is supported only as the source of MOV here, e.g. MOV AX, ${e.name} (COM programs have a single segment; use CS)`, line, e.col, e.len);
+            }
             const hexHint = /^[A-F][0-9A-F_]*H$/.test(e.name)
               ? `; hexadecimal numbers must start with a digit: write 0${e.name.slice(0, -1)}h`
               : '';
@@ -568,13 +734,28 @@ class Assembler {
           return { v: 0, known: false, reloc: false };
         }
         if (!s.known && this.final) throw new AsmError(`symbol '${e.name}' has no value here (forward reference to a constant)`, line, e.col, e.len);
-        return { v: s.value, known: s.known, reloc: s.reloc };
+        if (s.kind === 'segment') {
+          if (this.final && !this.segmented) {
+            throw new AsmError(`the address of segment '${s.name}' is not known in a COM program; use CS`, line, e.col, e.len);
+          }
+          return { v: s.value, known: s.known, reloc: false, para: 1 };
+        }
+        return { v: s.value, known: s.known, reloc: s.reloc, seg: s.seg, para: s.para };
       }
       case 'reg': throw new AsmError(`register ${e.reg.name} is not allowed in this expression`, line, e.col, e.reg.name.length);
       case 'mem': throw new AsmError('memory reference is not allowed in this expression', line, e.col);
       case 'seg': throw new AsmError('segment override is not allowed in this expression', line, e.col);
       case 'dup': throw new AsmError('DUP is only allowed in DB/DW/DD', line, e.col);
       case 'un': {
+        if (e.op === 'SEG' && this.segmented) {
+          const a = this.evaluate(stripBrackets(e.e), line);
+          if (a.para) return a; // SEG of a segment
+          if (a.seg === undefined) {
+            if (this.final) throw new AsmError('SEG needs a variable, a label or a segment', line, e.col, 3);
+            return { v: 0, known: false, reloc: false, para: 1 };
+          }
+          return { v: this.segs[a.seg].base / 16, known: a.known, reloc: false, para: 1 };
+        }
         if (e.op === 'SEG') throw new AsmError('SEG is supported only as the source of MOV, e.g. MOV AX, SEG name (COM programs have a single segment; use CS)', line, e.col, 3);
         // OFFSET b1[2] is the address of b1 + 2, as in EMU8086
         const a = this.evaluate(e.op === 'OFFSET' ? stripBrackets(e.e) : e.e, line);
@@ -585,7 +766,11 @@ class Assembler {
           case 'NOT': v = ~a.v; break; // the ~ operator
           case 'OFFSET': break;
         }
-        return { v, known: a.known, reloc: e.op === 'OFFSET' ? a.reloc : a.reloc && (e.op === '+') };
+        if (a.para && e.op === 'NOT') throw new AsmError('a segment address can only be added to or subtracted from', line, e.col);
+        return {
+          v, known: a.known, reloc: e.op === 'OFFSET' ? a.reloc : a.reloc && (e.op === '+'),
+          ...(e.op === '-' ? { para: -(a.para ?? 0) } : { seg: a.seg, para: a.para }),
+        };
       }
       case 'bin': {
         const a = this.evaluate(e.l, line);
@@ -624,7 +809,14 @@ class Assembler {
         }
         // label - label is an absolute distance; label + n stays relocatable
         const reloc = e.op === '-' ? a.reloc !== b.reloc : e.op === '+' ? a.reloc || b.reloc : a.reloc || b.reloc;
-        return { v, known: a.known && b.known, reloc };
+        if ((a.para || b.para) && e.op !== '+' && e.op !== '-') {
+          throw new AsmError('a segment address can only be added to or subtracted from', line, e.col);
+        }
+        return {
+          v, known: a.known && b.known, reloc,
+          ...(reloc && (e.op === '+' || e.op === '-') ? { seg: a.seg ?? b.seg } : {}),
+          para: (a.para ?? 0) + (e.op === '-' ? -1 : 1) * (b.para ?? 0),
+        };
       }
     }
   }
@@ -632,6 +824,7 @@ class Assembler {
   // ------------------------------------------------------------- passes
   run(maxPasses: number): AssembleResult {
     this.parseAll();
+    this.chooseOutput();
     const parseErrors = this.diags.some((d) => d.severity === 'error');
     let origin = -1;
     let pass = 0;
@@ -648,26 +841,29 @@ class Assembler {
     this.final = true;
     const image = new Map<number, number>();
     const sourceMap: SourceMapEntry[] = [];
+    const relocations: Relocation[] = [];
     this.runPass((st, bytes) => {
       if (bytes.length === 0) return;
+      const { base } = this.segs[st.seg];
       if (origin < 0) origin = st.address;
+      if (base + st.address + bytes.length > MAX_EXE_IMAGE) throw new AsmError('the program does not fit in memory', st.line, st.col);
       for (let i = 0; i < bytes.length; i++) {
         const a = st.address + i;
         if (a > 0xffff) {
           throw new AsmError('code/data exceeds the 64 KB segment', st.line, st.col);
         }
-        if (image.has(a)) throw new AsmError(`overlapping output at offset ${a.toString(16).toUpperCase()}h (check ORG)`, st.line, st.col);
-        image.set(a, bytes[i]);
+        if (image.has(base + a)) throw new AsmError(`overlapping output at offset ${a.toString(16).toUpperCase()}h (check ORG)`, st.line, st.col);
+        image.set(base + a, bytes[i]);
       }
-      sourceMap.push({ line: st.line, address: st.address, length: bytes.length, isData: DATA_DIRECTIVES[st.op] !== undefined });
+      for (const at of this.relocAt) relocations.push({ segment: base / 16, offset: st.address + (at < 0 ? bytes.length + at : at) });
+      sourceMap.push({ line: st.line, address: st.address, segment: base / 16, length: bytes.length, isData: DATA_DIRECTIVES[st.op] !== undefined || st.op === '.STACK' });
     });
 
-    // Output type
-    let outputType: OutputType = this.outputType ?? (this.sawOrg100 ? 'com' : 'bin');
+    const outputType = this.kind;
     if (outputType === 'com' && this.memoryDirective) {
       this.diags.push({ severity: 'error', message: '#MEM is supported only for BIN/boot programs; use #make_bin#', ...this.memoryDirective });
     }
-    if (this.outputType === 'com' && !this.sawOrg100) {
+    if (this.outputType === 'com' && !this.sawOrg100 && !this.tiny) {
       this.diags.push({ severity: 'error', message: 'COM file not built, aborted - ORG 100h not found!', line: this.outputTypeLine || 1, col: 1, length: 1 });
     }
     let start = Infinity;
@@ -684,15 +880,30 @@ class Assembler {
       const st = sourceMap.find((m) => m.address < 0x100);
       this.diags.push({ severity: 'error', message: 'code or data placed before ORG 100h (offset < 100h) cannot be part of a COM file', line: st?.line ?? 1, col: 1, length: 1 });
     }
-    const imgOrigin = outputType === 'com' ? 0x100 : start;
+    const imgOrigin = outputType === 'com' ? 0x100 : outputType === 'exe' ? 0 : start;
     const bytes = new Uint8Array(Math.max(0, end - imgOrigin));
     for (const [a, v] of image) if (a >= imgOrigin) bytes[a - imgOrigin] = v;
 
     let entry = imgOrigin;
+    let entrySeg = 0;
+    if (outputType === 'exe') {
+      // without END label: .STARTUP, or the start of CODE
+      const first = this.syms.get('STARTUP') ?? this.syms.get('CODE');
+      if (first?.seg !== undefined) entrySeg = first.seg;
+      entry = first?.kind === 'label' ? first.value : 0;
+    }
     if (this.endLabel) {
       try {
         const v = this.evaluate(this.endLabel.expr, this.endLabel.line);
         entry = v.v & 0xffff;
+        if (outputType === 'exe') {
+          if (v.seg === undefined || v.para) throw new AsmError('wrong entry point! END needs the label of the first instruction', this.endLabel.line, this.endLabel.col);
+          entrySeg = v.seg;
+        }
+        // .DATA before .CODE starts the program with a jump to CODE
+        const code = this.syms.get('CODE');
+        const jumped = code?.kind === 'label' && code.value === entry && sourceMap[0]?.line !== code.line;
+        if (outputType === 'com' && jumped) entry = 0x100;
         if (outputType === 'com' && entry !== 0x100) {
           throw new AsmError('wrong entry point! COM programs must start at offset 100h (END label must be the first instruction)', this.endLabel.line, this.endLabel.col);
         }
@@ -703,7 +914,11 @@ class Assembler {
     if (outputType === 'bin' && this.binf.IP !== undefined) entry = this.binf.IP;
     const symbols: SymbolInfo[] = [...this.syms.values()].map((s) => ({
       name: s.name, kind: s.kind, value: s.value & 0xffff, size: s.size, count: s.count, line: s.line,
+      segment: s.seg !== undefined ? this.segs[s.seg].base / 16 : 0,
+      segmentName: s.seg !== undefined && s.kind !== 'segment' ? this.segs[s.seg].name : '',
     }));
+    const stack = this.segs.find((s) => s.stack);
+    const para = (s: Segment | undefined) => (s ? s.base / 16 : 0);
     // columns of code expanded from a macro or an included file do not exist in the user's line: mark the call
     for (const d of this.diags) {
       const x = this.expanded.get(d.line);
@@ -711,13 +926,15 @@ class Assembler {
     }
     this.diags.sort((a, b) => a.line - b.line || a.col - b.col);
     const ok = !parseErrors && !this.diags.some((d) => d.severity === 'error');
-    if (!ok) outputType = outputType ?? 'com';
     return {
       ok,
       diagnostics: this.diags,
       outputType,
       origin: imgOrigin,
       bytes,
+      ...(outputType === 'exe'
+        ? { exe: { cs: para(this.segs[entrySeg]), ip: entry, ss: para(stack), sp: (stack?.size ?? 0) & 0xffff, relocations } }
+        : {}),
       entry,
       sourceMap,
       symbols,
@@ -729,10 +946,28 @@ class Assembler {
   }
 
   private runPass(emit?: (st: Stmt, bytes: number[]) => void): void {
-    let lc = 0;
+    let lc = this.start;
+    /** End of the image so far. */
+    let end = 0;
+    for (const s of this.segs) s.size = 0;
     for (const st of this.stmts) {
+      if (st.op === '=SEG') {
+        const seg = this.segs[st.seg];
+        const s = this.syms.get(seg.name)!;
+        if (this.segmented) {
+          lc = 0;
+          seg.base = Math.ceil(end / 16) * 16; // the next paragraph, whatever alignment is written
+        }
+        if (s.value !== seg.base / 16 || !s.known) {
+          s.value = seg.base / 16;
+          s.known = true;
+          this.changed = true;
+        }
+        continue;
+      }
       st.address = lc;
       this.here = lc;
+      this.hereSeg = st.seg;
       if (st.label && st.op !== '=CONST') {
         const s = this.syms.get(st.label.name);
         if (s && (s.value !== lc || !s.known)) {
@@ -753,6 +988,8 @@ class Assembler {
           s.value = v.v;
           s.known = v.known;
           s.reloc = v.reloc;
+          s.seg = v.seg;
+          s.para = v.para;
           continue;
         }
         if (st.op === 'ORG') {
@@ -763,6 +1000,7 @@ class Assembler {
           continue;
         }
         if (st.op === '') continue;
+        this.relocAt = [];
         const bytes = this.encode(st);
         if (bytes.length !== st.size) {
           st.size = bytes.length;
@@ -770,6 +1008,11 @@ class Assembler {
         }
         if (emit) emit(st, bytes);
         lc += bytes.length;
+        if (bytes.length) {
+          const seg = this.segs[st.seg];
+          if (!st.afterEnds) seg.size = Math.max(seg.size, lc);
+          end = Math.max(end, seg.base + lc);
+        }
       } catch (e) {
         if (this.final) this.error(e, st.line, st.from, st.src);
         else if (e instanceof AsmError && !/undefined symbol|has no value/.test(e.message)) {
@@ -813,6 +1056,11 @@ class Assembler {
   private imm(st: Stmt, o: Operand, size: 1 | 2): number {
     if (o.kind !== 'imm') throw new AsmError('immediate value expected', st.line, o.col);
     const v = this.val(o.expr, st.line);
+    if (v.para) {
+      if (v.para !== 1) throw new AsmError('a segment address can be used only once in an expression', st.line, o.col);
+      if (size === 1) throw new AsmError('operands do not match: a segment address has 16 bits', st.line, o.col);
+      this.relocAt = [-2]; // immediates are the last bytes of an instruction
+    }
     if (this.final && v.known) {
       if (size === 1 && (v.v < -128 || v.v > 255)) {
         throw new AsmError(`operands do not match: second operand is over 8 bits (value ${v.v})`, st.line, o.col, 1);
@@ -824,12 +1072,19 @@ class Assembler {
     return v.v & (size === 1 ? 0xff : 0xffff);
   }
 
+  /** The offset part of a memory operand or a jump. */
+  private offset(st: Stmt, e: Expr): Val {
+    const v = this.val(e, st.line);
+    if (v.para) throw new AsmError('a segment address cannot be used as an offset; load it into a register (MOV AX, segment)', st.line, e.col);
+    return v;
+  }
+
   /** ModR/M + displacement bytes (segment prefix handled by caller). */
   private modrm(st: Stmt, regField: number, o: RegOperand | MemOperand): number[] {
     if (o.kind === 'reg') return [0xc0 | (regField << 3) | o.reg.code];
     const r = regField << 3;
     if (o.base < 0 && o.index < 0) {
-      const d = o.disp ? this.val(o.disp, st.line).v & 0xffff : 0;
+      const d = o.disp ? this.offset(st, o.disp).v & 0xffff : 0;
       return [r | 6, d & 0xff, d >> 8];
     }
     const rmTable: Record<string, number> = { '3,6': 0, '3,7': 1, '5,6': 2, '5,7': 3, '-1,6': 4, '-1,7': 5, '5,-1': 6, '3,-1': 7 };
@@ -838,8 +1093,9 @@ class Assembler {
       if (rm === 6) return [0x40 | r | rm, 0]; // [BP] needs disp8 = 0
       return [r | rm];
     }
-    const v = this.val(o.disp, st.line);
+    const v = this.offset(st, o.disp);
     const d = v.v & 0xffff;
+    // EMU8086 shortens the offset of a variable as any number: c[SI] with c at 0 is 8A 1C
     if (v.known && v.v === 0 && rm !== 6) return [r | rm];
     if (v.known && v.v >= -128 && v.v <= 127) return [0x40 | r | rm, v.v & 0xff];
     return [0x80 | r | rm, d & 0xff, d >> 8];
@@ -866,7 +1122,7 @@ class Assembler {
     // (INC [BX], SHL [BX], 1, MUL [BX]), as its listings show. emu8086.inc relies on it (MOV [DI], 0).
     if (other?.kind === 'imm') {
       const v = this.val(other.expr, st.line);
-      return v.known && v.v >= -128 && v.v <= 255 ? 1 : 2;
+      return !v.para && v.known && v.v >= -128 && v.v <= 255 ? 1 : 2;
     }
     return 1;
   }
@@ -878,6 +1134,21 @@ class Assembler {
   private encode(st: Stmt): number[] {
     const op = st.op;
     if (DATA_DIRECTIVES[op] !== undefined) return this.encodeData(st, DATA_DIRECTIVES[op]);
+    switch (op) {
+      case '.STACK': {
+        if (!st.args.length) return new Array<number>(DEFAULT_STACK).fill(0x54);
+        const n = this.val(new ExprParser(st.args[0], st.line, st.endCol).parse(), st.line);
+        if (!n.known || n.v < 0 || n.v > 0x10000) throw new AsmError('.STACK needs a size from 0 to 10000h', st.line, st.col, 6);
+        return new Array<number>(n.v).fill(0x54);
+      }
+      case '.EXIT': return [0xb8, 0x00, 0x4c, 0xcd, 0x21]; // MOV AX, 4C00h / INT 21h
+      case '.STARTUP': {
+        const data = this.segmented ? this.syms.get('DATA') : undefined;
+        if (data?.kind !== 'segment') return [];
+        this.relocAt = [1];
+        return [0xba, ...le16(data.value), 0x8e, 0xda]; // MOV DX, @data / MOV DS, DX
+      }
+    }
     const pre = st.prefixes;
     const body = this.encodeInstruction(st);
     return pre.length ? [...pre, ...body] : body;
@@ -898,7 +1169,16 @@ class Assembler {
         if (size === 1 && (v.v < -128 || v.v > 255)) throw new AsmError(`value ${v.v} does not fit in a byte (DB)`, st.line, toks[0]?.col ?? e.col);
         if (size === 2 && (v.v < -32768 || v.v > 0xffff)) throw new AsmError(`value ${v.v} does not fit in a word (DW)`, st.line, toks[0]?.col ?? e.col);
       }
-      for (let i = 0; i < size; i++) out.push((v.v >> (8 * i)) & 0xff);
+      if (v.para) {
+        if (v.para !== 1) throw new AsmError('a segment address can be used only once in an expression', st.line, e.col);
+        if (size === 1) throw new AsmError('a segment address does not fit in a byte (DB)', st.line, e.col);
+        this.relocAt.push(out.length);
+      }
+      if (size === 4 && this.segmented && v.seg !== undefined && !v.para) {
+        // DD label is a far pointer; EMU8086 leaves the segment word 0
+        this.relocAt.push(out.length + 2);
+        out.push(...le16(v.v), ...le16(this.segs[v.seg].base / 16));
+      } else for (let i = 0; i < size; i++) out.push((v.v >> (8 * i)) & 0xff);
       count++;
     };
     const items = (groups: Token[][], depth: number) => {
@@ -924,18 +1204,22 @@ class Assembler {
           const inner = splitOperands(g.slice(dupIdx + 2, g.length - 1));
           const before = count;
           const startLen = out.length;
+          const startRelocs = this.relocAt.length;
           items(inner, depth + 1);
+          const relocs = this.relocAt.slice(startRelocs);
           const chunk = out.slice(startLen);
           const chunkCount = count - before;
           if (startLen + chunk.length * n.v > 0x10000) {
             throw new AsmError('DUP data exceeds the 64 KB segment', st.line, g[0].col, g[dupIdx].col - g[0].col + 3);
           }
           for (let i = 1; i < n.v; i++) {
+            for (const at of relocs) this.relocAt.push(at + chunk.length * i);
             out.push(...chunk);
             count += chunkCount;
           }
           if (n.v === 0) {
             out.length = startLen;
+            this.relocAt.length = startRelocs;
             count = before;
           }
           continue;
@@ -1015,7 +1299,7 @@ class Assembler {
           const v = this.imm(st, o, 2);
           // EMU8086 uses the short sign-extended form (6A ib) when the value fits: PUSH 3 is 6A 03
           const sv = this.val(o.expr, L);
-          if (sv.known && sv.v >= -128 && sv.v <= 127) return [0x6a, v & 0xff];
+          if (sv.known && !sv.para && sv.v >= -128 && sv.v <= 127) return [0x6a, v & 0xff];
           return [0x68, v & 0xff, v >> 8];
         }
         throw new AsmError(`${op}: register or memory operand expected`, L, o.col);
@@ -1075,7 +1359,7 @@ class Assembler {
         if (op === 'LEA' && b.base < 0 && b.index < 0) {
           // EMU8086 4.08 assembles LEA of a direct address as MOV reg, imm16 (BE 15 01 for LEA SI, x),
           // keeping any explicit segment prefix (LEA SI, ES:x -> 26 BE ..), verified against its .list output.
-          const d = b.disp ? this.val(b.disp, L).v & 0xffff : 0;
+          const d = b.disp ? this.offset(st, b.disp).v & 0xffff : 0;
           return [...this.segPrefix(b), 0xb8 + a.reg.code, ...le16(d)];
         }
         const opc = op === 'LEA' ? 0x8d : op === 'LDS' ? 0xc5 : 0xc4;
@@ -1167,7 +1451,10 @@ class Assembler {
       if (b.kind === 'mem' && b.size === 1) throw new AsmError('operands do not match: segment registers are 16-bit', L, b.col);
       return [...this.segPrefix(b), 0x8e, ...this.modrm(st, a.reg.code, b as RegOperand | MemOperand)];
     }
-    if (b.kind === 'imm' && b.expr.k === 'un' && b.expr.op === 'SEG') {
+    if (b.kind === 'imm' && !this.segmented && b.expr.k === 'sym' && /^@(DATA|CODE)$/.test(b.expr.name) && !this.syms.has(b.expr.name)) {
+      b = { kind: 'reg', reg: lookupReg('CS')!, col: b.col };
+    }
+    if (b.kind === 'imm' && !this.segmented && b.expr.k === 'un' && b.expr.op === 'SEG') {
       // COM programs have one segment: EMU8086 assembles MOV AX, SEG var as MOV AX, CS (8C C8), and
       // MOV var, SEG name as MOV var, CS (8C 0E ..)
       this.evaluate(stripBrackets(b.expr.e), L); // reports an undefined name
@@ -1190,7 +1477,7 @@ class Assembler {
       const short = this.shortAccumulator(b, a);
       if (!short) this.memSize(st, b, a);
       if (short) {
-        const d = b.disp ? this.val(b.disp, L).v & 0xffff : 0;
+        const d = b.disp ? this.offset(st, b.disp).v & 0xffff : 0;
         return [...this.segPrefix(b), size === 1 ? 0xa0 : 0xa1, ...le16(d)];
       }
       return [...this.segPrefix(b), size === 1 ? 0x8a : 0x8b, ...this.modrm(st, a.reg.code, b)];
@@ -1201,7 +1488,7 @@ class Assembler {
       const short = this.shortAccumulator(a, b);
       const size = short ? b.reg.size : this.memSize(st, a, b);
       if (short) {
-        const d = a.disp ? this.val(a.disp, L).v & 0xffff : 0;
+        const d = a.disp ? this.offset(st, a.disp).v & 0xffff : 0;
         return [...this.segPrefix(a), size === 1 ? 0xa2 : 0xa3, ...le16(d)];
       }
       return [...this.segPrefix(a), size === 1 ? 0x88 : 0x89, ...this.modrm(st, b.reg.code, a)];
@@ -1228,7 +1515,7 @@ class Assembler {
       this.imm(st, b, 2); // range check
       const v = this.val(b.expr, L);
       const w = v.v & 0xffff;
-      if (v.known && (w <= 0x7f || w >= 0xff80)) {
+      if (v.known && !v.para && (w <= 0x7f || w >= 0xff80)) {
         return [...this.segPrefix(a), 0x83, ...this.modrm(st, n, a), v.v & 0xff];
       }
       return [...this.segPrefix(a), 0x81, ...this.modrm(st, n, a), ...le16(this.imm(st, b, 2))];
@@ -1297,7 +1584,12 @@ class Assembler {
 
   private jumpTarget(st: Stmt, o: Operand): Val {
     if (o.kind !== 'imm') throw new AsmError(`${st.op}: label or address expected`, st.line, o.col);
-    return this.val(o.expr, st.line);
+    const v = this.offset(st, o.expr);
+    if (this.final && this.segmented && v.seg !== undefined && v.seg !== st.seg) {
+      const far = st.op === 'JMP' || st.op === 'CALL' ? `; use ${st.op} FAR PTR` : ' and only JMP and CALL can reach another segment';
+      throw new AsmError(`the target of ${st.op} is in segment ${this.segs[v.seg].name || 'before the first one'}${far}`, st.line, o.col);
+    }
+    return v;
   }
 
   private encodeJcc(st: Stmt, ops: Operand[], opcode: number): number[] {
@@ -1353,8 +1645,10 @@ class Assembler {
     const o = ops[0];
     const L = st.line;
     if (o.kind === 'far') {
-      const seg = this.val(o.seg, L).v & 0xffff;
-      const off = this.val(o.off, L).v & 0xffff;
+      const s = this.val(o.seg, L);
+      if (s.para) this.relocAt = [-2];
+      const seg = s.v & 0xffff;
+      const off = this.offset(st, o.off).v & 0xffff;
       return [call ? 0x9a : 0xea, ...le16(off), ...le16(seg)];
     }
     if (o.kind === 'reg') {
@@ -1365,7 +1659,17 @@ class Assembler {
       const far = o.distance === 'far' || o.size === 4;
       return [...this.segPrefix(o), 0xff, ...this.modrm(st, (call ? 2 : 4) + (far ? 1 : 0), o)];
     }
-    if (o.distance === 'far') throw new AsmError(`far ${st.op} to a label needs an explicit segment (${st.op} segment:offset)`, L, o.col);
+    if (this.segmented && o.kind === 'imm') {
+      // EMU8086 has no far jump or call to a label: it refuses CALL and assembles a near JMP, which goes to the
+      // wrong place when the label is in another segment
+      const t = this.offset(st, o.expr);
+      const farProc = o.expr.k === 'sym' && this.syms.get(o.expr.name)?.far && o.distance !== 'near';
+      const other = t.seg !== undefined && t.seg !== st.seg;
+      if (t.seg !== undefined && (other ? o.distance === 'far' || farProc : o.distance === 'far' && call)) {
+        this.relocAt = [-2];
+        return [call ? 0x9a : 0xea, ...le16(t.v & 0xffff), ...le16(this.segs[t.seg].base / 16)];
+      }
+    } else if (o.distance === 'far') throw new AsmError(`far ${st.op} to a label needs an explicit segment (${st.op} segment:offset)`, L, o.col);
     const t = this.jumpTarget(st, o);
     const addr = st.address + st.prefixes.length;
     if (call && o.kind === 'imm' && o.expr.k === 'sym' && this.syms.get(o.expr.name)?.far) {

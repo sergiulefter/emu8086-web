@@ -6,6 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { assemble } from '../assembler/assembler';
+import { exeHeaderSize } from '../assembler/exe';
 import type { AssembleResult } from '../assembler/types';
 import { EmulatorSession, type SessionEvent } from '../debug/session';
 import { hex4 } from '../debug/machine';
@@ -489,8 +490,8 @@ export class AppStore {
     const stem = this.fileName.replace(/\.[^.]*$/, '') || 'noname';
     const lines: string[] = [];
     if (result.ok) {
-      lines.push(`${result.outputType === 'com' ? '#make_COM# / ORG 100h detected' : 'creating plain binary file (BIN).'}`);
-      lines.push(`${stem}.${result.outputType} is assembled successfully into ${result.bytes.length} bytes.`);
+      lines.push({ com: '#make_COM# / ORG 100h detected', exe: 'creating EXE file (several segments).', bin: 'creating plain binary file (BIN).' }[result.outputType]);
+      lines.push(`${stem}.${result.outputType} is assembled successfully into ${result.bytes.length + (result.exe ? exeHeaderSize(result.exe) : 0)} bytes.`);
       for (const n of result.notes) lines.push(n);
       for (const d of result.diagnostics) if (d.severity === 'warning') lines.push(`(${d.line}) warning: ${d.message}`);
     } else {

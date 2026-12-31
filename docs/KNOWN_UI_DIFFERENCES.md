@@ -40,8 +40,8 @@ explicit message. Nothing is faked.
   such as DejaVu Sans on Linux.
 
 ## Not supported yet (greyed out, or an explicit message)
-- EXE programs (`.MODEL`, `.DATA`, `.CODE`, `SEGMENT/ENDS`, `@data`), `#fasm#`, `DQ`/`DT`, the `LABEL` directive,
-  FPU instructions.
+- `#fasm#`, `DQ`/`DT`, the `LABEL` directive, FPU instructions, linking several files into one program.
+- EXE files made by other tools may need DOS or BIOS services that are missing here.
 - INCLUDE can open only the bundled `emu8086.inc`: a browser has no folders, so your own include files are reported
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
 - Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
@@ -50,6 +50,21 @@ explicit message. Nothing is faked.
   windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
+
+## EXE programs
+EMU8086 4.08 builds the same file for a program that uses only what works there. These cases differ, because EMU8086
+builds a program that does not work, or refuses it:
+- `CALL` reaches a FAR procedure in another segment, and `CALL FAR PTR` and `JMP FAR PTR` reach any label. EMU8086
+  refuses the call and assembles a near jump, which goes to the wrong place. A near jump or call to another segment is
+  an error here.
+- Segment addresses in data (`DW data`, `DW SEG x`) are adjusted by the loader, and `DD label` is a far pointer.
+  EMU8086 stores numbers that are not adjusted, and 0 as the segment of `DD label`.
+- `PUSH data` and `ADD BX, data` use the long form. EMU8086 picks the short one for small numbers, which the loader then
+  damages. It also adjusts the distance `data2 - data1`, which is a plain number.
+- `ORG` inside a segment leaves a gap. EMU8086 overwrites part of the program.
+- A COM program with `SEGMENT` can have one segment only, and its name is not a number: EMU8086 stores numbers that do
+  not fit the place where the program is loaded.
+- The brackets in `MOV AX, [data]`, with `data` a segment, are an error. EMU8086 ignores them.
 
 ## Behaviour notes
 - Single-stepping follows EMU8086 4.08 step for step (recorded from its debug.exe emulation, see

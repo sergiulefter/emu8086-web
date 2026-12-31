@@ -6,6 +6,7 @@
  */
 import { store, type WinId } from './store';
 import { EXAMPLES, TEMPLATES } from '../examples';
+import { buildExe } from '../assembler/exe';
 import { physical } from '../cpu/memory';
 import { hex4 } from '../debug/machine';
 import { APP_VERSION } from '../version';
@@ -142,7 +143,7 @@ export function saveExecutable(): void {
   const r = store.lastAssembly;
   if (!r || !r.ok) return;
   const stem = store.fileName.replace(/\.[^.]*$/, '') || 'noname';
-  download(`${stem}.${r.outputType}`, r.bytes.slice(), 'application/octet-stream');
+  download(`${stem}.${r.outputType}`, (r.exe ? buildExe(r.bytes, r.exe) : r.bytes).slice(), 'application/octet-stream');
 }
 
 export function compile(): void {

@@ -16,8 +16,8 @@ function num(text: string, m: Machine): number | null {
   if (REGS[t] !== undefined) return m.cpu.regs[REGS[t]];
   if (SEGS[t] !== undefined) return m.cpu.sregs[SEGS[t]];
   if (/^[0-9A-F]+H?$/.test(t)) return parseInt(t.replace(/H$/, ''), 16);
-  const sym = m.program?.result.symbols.find((s) => s.name === t);
-  return sym ? sym.value : null;
+  const sym = m.findSymbol(t);
+  return sym ? (sym.symbol.kind === 'segment' ? sym.segment : sym.symbol.value) : null;
 }
 
 function expr(text: string, m: Machine): number | null {
@@ -44,7 +44,7 @@ export function parseAddress(text: string, m: Machine): { segment: number; offse
     }
     if (u === 'IP') return { segment: m.cpu.sregs[1], offset: m.cpu.ip };
     const off = expr(t, m);
-    return off === null ? null : { segment: m.cpu.sregs[3], offset: off };
+    return off === null ? null : { segment: m.segmentOfAddress(t) ?? m.cpu.sregs[3], offset: off };
   }
   const seg = num(t.slice(0, colon), m);
   const off = expr(t.slice(colon + 1), m);

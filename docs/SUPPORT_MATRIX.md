@@ -39,18 +39,21 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | `name MACRO p1, p2 … ENDM` (or `name ENDM`), `LOCAL` | supported as in EMU8086 4.08: defined before use; arguments split by commas or blanks, quotes keep a string whole; textual, case-insensitive substitution (not in the instruction name or inside quotes); missing arguments are empty, extra ones ignored; `LOCAL x` becomes `X_LOC<n>TMP`; errors point at the call line |
 | `INCLUDE 'emu8086.inc'` (quoted or bare name) | supported: EMU8086 4.08's emu8086.inc is bundled unchanged (PRINT, PRINTN, PUTC, GOTOXY, CURSOROFF, CURSORON and the DEFINE_… procedures). Other file names are reported as not found. |
 | `EQU` (numeric, text, strings; an EQU of a variable acts as that variable), `=` (redefinable) | supported |
-| `name PROC [NEAR\|FAR]` / `name ENDP` (names must match; RET in a FAR PROC → RETF; `CALL far_proc` → `PUSH CS` + `CALL`), `END [label]` (also the BIN entry point) | supported |
+| `name PROC [NEAR\|FAR]` / `name ENDP` (names must match; RET in a FAR PROC → RETF; `CALL far_proc` → `PUSH CS` + `CALL`, or a far call when it is in another segment), `END [label]` (also the BIN entry point) | supported |
 | `NAME`, `TITLE`, `PAGE`, `ASSUME`, `.8086`, `.186`, `SUBTTL` | accepted and ignored |
 | `COMMENT <delim> … <delim>` | supported |
 | `OFFSET` (also `OFFSET var[2]`), `SHORT`, `NEAR PTR`, `FAR PTR`, `$` (`$3` means `$+3`, as in EMU8086's tutorial) | supported |
-| `SEG name` | only as the source of `MOV` to a 16-bit register or memory, assembled as `MOV …, CS` like EMU8086 (COM programs have one segment). An undefined name is an error; EMU8086 stores 0 |
+| `SEG name`, names of segments | in EXE programs a number that the loader adjusts, usable where an immediate word is. In COM programs `SEG` is only the source of `MOV` to a 16-bit register or memory, assembled as `MOV …, CS` like EMU8086 (they have one segment). An undefined name is an error; EMU8086 stores 0 |
 | operators `+ - * / %`, `<< >>`, `& ^ \|`, parentheses | supported, with C precedence as in EMU8086 (`1 + 2 << 3` is 24). Division or `%` by zero is an error; EMU8086 gives 0 |
 | `HIGH`, `LOW`, `LENGTH`, `SIZE`, `TYPE`, `MOD`, `SHL`, `SHR`, `AND`, `OR`, `XOR`, `NOT` as expression operators | "wrong parameters", as in EMU8086 4.08, which does not have them. These words are free for your own names (EMU8086's examples use `size = ($ - x1) / 2`). |
 | numbers: `162`, `162d`, `0B800h`, `0x1F`, `0000_1111b`, `17o`, `17q`, `'A'`, `'AB'` | supported (`q` is an extra) |
 | `.RADIX base` | supported: numeric base 2–16, decimal selectors; explicit suffixes and `0x` override the default |
 | `#make_com#`, `#make_bin#`, `#make_boot#`, `#LOAD_SEGMENT=…#`, `#LOAD_OFFSET=…#`, `#CS=…#` … `#SP=…#`, `#AX=…#`, `#AL=…#` … | supported |
 | `#MEM=address,bytes-address,bytes#` | supported for BIN/boot: physical or segment:offset addresses, hexadecimal byte strings; reapplied on reset/reload |
-| `#make_exe#`, `.MODEL`, `.DATA`, `.CODE`, `.STACK`, `SEGMENT/ENDS`, `LABEL`, `EXTRN/PUBLIC`, `DQ`, `DT` | explicit "not supported" diagnostic |
+| `name SEGMENT [attributes]` / `[name] ENDS` | supported: with `END label` they make an EXE program (512-byte header, relocations), without it a BIN program, as in EMU8086. Attributes and `ASSUME` are accepted and change nothing, except `STACK`: that segment, or one named `stack`, gives SS:SP. A segment cannot be opened twice |
+| `.MODEL`, `.STACK [size]`, `.DATA`, `.CODE`, `@data`, `@code`, `.STARTUP`, `.EXIT` | supported: an EXE program, or a COM program with `.MODEL TINY` or `ORG 100h` (`.DATA` is then a jump to `.CODE`, as in EMU8086). `@code` is an extra |
+| `#make_exe#` | supported: an EXE program also without segments |
+| `.DATA?`, `.CONST`, `.FARDATA`, `GROUP`, `LABEL`, `EXTRN/PUBLIC`, `DQ`, `DT` | explicit "not supported" diagnostic |
 | `#start=program.exe#` | opens a virtual device when the program is loaded, see "Virtual devices" below. As in EMU8086 the case does not matter, `.exe` is required, several lines open several devices, an unknown name shows "cannot start this device", and a line without the closing `#` is ignored |
 | `#fasm#`, `#masm#` | warning, ignored |
 

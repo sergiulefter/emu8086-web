@@ -11,9 +11,9 @@ import { CPU, CpuFault, CS, IF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
 import { disassemble, type Disassembled } from '../cpu/disasm';
 import { Ports } from '../devices/ports';
-import type { AssembleResult, SourceMapEntry } from '../assembler/types';
+import type { AssembleResult, SourceMapEntry, SymbolInfo } from '../assembler/types';
 import {
-  BIN_LOAD_SEGMENT, COM_LOAD_SEGMENT, DosEnvironment, type ServiceState, type StopEvent,
+  BIN_LOAD_SEGMENT, COM_LOAD_SEGMENT, DosEnvironment, EXE_LOAD_SEGMENT, type ServiceState, type StopEvent,
 } from '../dos/environment';
 
 export const DEFAULT_HISTORY_LIMIT = 50_000;
@@ -133,10 +133,11 @@ export class Machine {
     if (!result.ok) throw new Error('cannot load a program that failed to assemble');
     const loadSegment = result.outputType === 'com'
       ? COM_LOAD_SEGMENT
+      : result.outputType === 'exe' ? EXE_LOAD_SEGMENT
       : (result.binf.LOAD_SEGMENT ?? result.binf.CS ?? BIN_LOAD_SEGMENT);
     const lineByAddress = new Map<number, SourceMapEntry>();
     for (const e of result.sourceMap) {
-      for (let i = 0; i < e.length; i++) lineByAddress.set(physical(loadSegment, e.address + i), e);
+      for (let i = 0; i < e.length; i++) lineByAddress.set(physical(loadSegment + e.segment, e.address + i), e);
     }
     this.breakpoints.clear();
     const stem = fileName.replace(/\.[^.]*$/, '') || 'noname';
@@ -160,6 +161,7 @@ export class Machine {
     const p = this.program;
     if (p) {
       if (p.result.outputType === 'com') this.env.loadCom(p.result.bytes, p.result.entry);
+      else if (p.result.exe) this.env.loadExe(p.result.bytes, p.result.exe);
       else this.env.loadBin(p.result.bytes, p.result.origin, p.result.binf, p.result.entry, p.result.memoryPresets);
     } else {
       this.cpu.reset();
@@ -344,7 +346,25 @@ export class Machine {
     const p = this.program;
     if (!p) return null;
     const e = p.result.sourceMap.find((m) => m.line === line && !m.isData);
-    return e ? physical(p.loadSegment, e.address) : null;
+    return e ? physical(p.loadSegment + e.segment, e.address) : null;
+  }
+
+  /** A name of the program and its segment; a name of a segment is its own address. */
+  findSymbol(name: string): { symbol: SymbolInfo; segment: number } | null {
+    const p = this.program;
+    const symbol = p?.result.symbols.find((s) => s.name === name);
+    return p && symbol ? { symbol, segment: p.loadSegment + symbol.segment } : null;
+  }
+
+  /**
+   * Segment for a typed address that starts with a name (`msg`, `[msg+2]`), or null for DS. In an EXE program every
+   * name has its own segment, which DS may not hold yet.
+   */
+  segmentOfAddress(text: string): number | null {
+    const name = /^\[?([^\]+-]+)/.exec(text.trim().toUpperCase())?.[1].trim();
+    // hexadecimal numbers win over names, as in the address boxes
+    const s = name && !/^[0-9A-F]+H?$/.test(name) && this.program?.result.exe ? this.findSymbol(name) : null;
+    return s && s.symbol.kind !== 'const' && s.symbol.kind !== 'segment' ? s.segment : null;
   }
 
   disassembleAt(segment: number, offset: number): Disassembled {

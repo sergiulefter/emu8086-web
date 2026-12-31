@@ -1,21 +1,22 @@
 /* GPL-3.0-only — see ADDITIONAL_TERMS.md */
 /**
- * Emulator "Load": opens a source (.asm → editor + emulate) or a raw
- * executable (.com / .bin) which is loaded without source information.
+ * Emulator "Load": opens a source (.asm → editor + emulate) or an
+ * executable (.com / .exe / .bin) which is loaded without source information.
  */
 import { store } from './store';
 import { loadDocument } from './actions';
+import { parseExe } from '../assembler/exe';
 import type { AssembleResult } from '../assembler/types';
 
 export function loadExecutableFile(): void {
   const input = document.createElement('input');
   input.type = 'file';
-  input.accept = '.asm,.com,.bin,.txt';
+  input.accept = '.asm,.com,.exe,.bin,.txt';
   input.onchange = async () => {
     const f = input.files?.[0];
     if (!f) return;
     const lower = f.name.toLowerCase();
-    if (lower.endsWith('.com') || lower.endsWith('.bin')) {
+    if (/\.(com|exe|bin)$/.test(lower)) {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const com = lower.endsWith('.com');
       if (com && bytes.length > 0xff00) {
@@ -26,6 +27,15 @@ export function loadExecutableFile(): void {
         ok: true, diagnostics: [], outputType: com ? 'com' : 'bin', origin: com ? 0x100 : 0, bytes,
         entry: com ? 0x100 : 0, sourceMap: [], symbols: [], notes: [], binf: {}, memoryPresets: [], devices: [],
       };
+      if (lower.endsWith('.exe')) {
+        try {
+          const { image, exe } = parseExe(bytes);
+          Object.assign(result, { outputType: 'exe', bytes: image, exe, entry: exe.ip });
+        } catch (e) {
+          store.showMessage({ title: 'message', icon: 'error', text: `${f.name}: ${(e as Error).message}` });
+          return;
+        }
+      }
       store.loadedSource = '';
       store.session.load(result, f.name);
       store.close('source');

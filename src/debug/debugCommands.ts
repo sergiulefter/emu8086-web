@@ -36,8 +36,8 @@ function parseAddr(ctx: DebugContext, text: string, defSeg: number): { seg: numb
     if (REGS[s] !== undefined) return m.cpu.regs[REGS[s]];
     if (SREGS[s] !== undefined) return m.cpu.sregs[SREGS[s]];
     if (/^[0-9A-F]{1,4}$/.test(s)) return parseInt(s, 16);
-    const sym = m.program?.result.symbols.find((x) => x.name === s);
-    return sym ? sym.value : null;
+    const sym = m.findSymbol(s);
+    return sym ? (sym.symbol.kind === 'segment' ? sym.segment : sym.symbol.value) : null;
   };
   const offExpr = (s: string): number | null => {
     const inner = s.replace(/^\[(.*)\]$/, '$1');
@@ -56,7 +56,7 @@ function parseAddr(ctx: DebugContext, text: string, defSeg: number): { seg: numb
     return seg === null || off === null ? null : { seg, off };
   }
   const off = offExpr(t);
-  return off === null ? null : { seg: defSeg, off };
+  return off === null ? null : { seg: m.segmentOfAddress(t) ?? defSeg, off };
 }
 
 export function registersText(session: EmulatorSession): string {

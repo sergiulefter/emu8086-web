@@ -1,9 +1,10 @@
-// Every fixtures/emu8086/*.asm was compiled by the real EMU8086 4.08; NAME.emu8086.com (or .bin) is the executable
+// Every fixtures/emu8086/*.asm was compiled by the real EMU8086 4.08; NAME.emu8086.com (.bin, .exe) is the executable
 // it produced. Our assembler must reproduce each one byte for byte. Add a pair to cover a new behaviour.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { assemble } from '../../src/assembler/assembler';
+import { buildExe } from '../../src/assembler/exe';
 import { AX, BX, CX, DX } from '../../src/cpu/cpu';
 import { Machine } from '../../src/debug/machine';
 
@@ -33,9 +34,9 @@ describe('byte-for-byte with EMU8086 4.08', () => {
     it(name, () => {
       const r = assemble(readFileSync(join(dir, `${name}.asm`), 'utf8'));
       expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
-      const type = ['com', 'bin'].find((t) => existsSync(join(dir, `${name}.emu8086.${t}`)));
+      const type = ['com', 'bin', 'exe'].find((t) => existsSync(join(dir, `${name}.emu8086.${t}`)));
       expect(r.outputType).toBe(type);
-      expect(hex(r.bytes)).toBe(hex(readFileSync(join(dir, `${name}.emu8086.${type}`))));
+      expect(hex(r.exe ? buildExe(r.bytes, r.exe) : r.bytes)).toBe(hex(readFileSync(join(dir, `${name}.emu8086.${type}`))));
     });
   }
 });

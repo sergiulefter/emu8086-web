@@ -132,10 +132,10 @@ export function StatusDialog() {
 
 // ------------------------------------------------------------ new: choose template
 export function TemplateDialog() {
-  const [choice, setChoice] = useState<'com' | 'bin' | 'boot' | 'empty'>('com');
-  const opts: { v: typeof choice | 'exe'; label: string; disabled?: boolean }[] = [
+  const [choice, setChoice] = useState<'com' | 'exe' | 'bin' | 'boot' | 'empty'>('com');
+  const opts: { v: typeof choice; label: string }[] = [
     { v: 'com', label: 'COM template - simple and tiny executable file format, pure machine code.' },
-    { v: 'exe', label: 'EXE template - advanced executable file. header: relocation, checksum. (not supported yet)', disabled: true },
+    { v: 'exe', label: 'EXE template - advanced executable file. header: relocation, checksum.' },
     { v: 'bin', label: 'BIN template - pure binary file, allows all sorts of customizations (advanced)' },
     { v: 'boot', label: 'BOOT template - for creating floppy disk boot records (very advanced)' },
     { v: 'empty', label: 'empty workspace' },
@@ -151,8 +151,8 @@ export function TemplateDialog() {
         }}
       >
         {opts.map((o) => (
-          <label key={o.v} className="row" style={{ color: o.disabled ? '#8d8d8d' : undefined, alignItems: 'flex-start' }}>
-            <input type="radio" name="tpl" disabled={o.disabled} checked={choice === o.v} onChange={() => setChoice(o.v as typeof choice)} />
+          <label key={o.v} className="row" style={{ alignItems: 'flex-start' }}>
+            <input type="radio" name="tpl" checked={choice === o.v} onChange={() => setChoice(o.v)} />
             <span>{o.label}</span>
           </label>
         ))}

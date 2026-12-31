@@ -79,7 +79,7 @@ It targets coursework programs and emulates selected DOS and BIOS services.
 
 | Area | Supported | Limits |
 | --- | --- | --- |
-| Programs | DOS COM (`org 100h`), BIN and boot images | No EXE segments or `.model`, `.data`, `.code` programs |
+| Programs | DOS COM (`org 100h`), EXE with segments or `.model`, `.data`, `.code`, BIN and boot images | One source file per program, no command-line parameters |
 | Assembler | EMU8086/MASM-style syntax, labels, procedures, macros and `LOCAL` | `INCLUDE` loads only the bundled `emu8086.inc` |
 | DOS and BIOS | Text output, keyboard and mouse input, common interrupt services | No file or disk services |
 | Virtual devices | All eight devices of EMU8086 4.08 | No devices written by yourself, and no hardware interrupts |

@@ -10,6 +10,8 @@
  *  - .COM programs load at 0700:0100 with the PSP at 0700:0000 (`CD 20`),
  *    SS:SP = 0700:FFFE holding a 0000 return offset, CX = program size,
  *    followed in memory by 20 NOPs and a HLT.
+ *  - .EXE programs load at 0710:0000 with the PSP at 0700:0000, which DS and ES point to; CX = image size,
+ *    CS:IP and SS:SP come from the header, and the same NOPs and HLT follow the image.
  *  - .BIN programs load at 0100:0000 (default.binf) with FF00 on the stack
  *    and a HLT at 0100:FF00 so a final RET halts.
  *
@@ -19,6 +21,7 @@
  */
 import { AX, BP, BX, CF, CPU, CS, CX, DI, DS, DX, ES, IF, SI, SP, SS, ZF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
+import type { ExeInfo } from '../assembler/exe';
 import type { MemoryPreset } from '../assembler/types';
 import { BDA, TextScreen } from '../devices/vga/textmode';
 import { MODE_13H, getPixel, isMode13, putPixel, setMode13 } from '../devices/vga/mode13';
@@ -27,6 +30,8 @@ import { MOUSE_BUTTONS, Mouse } from '../devices/mouse';
 
 export const COM_LOAD_SEGMENT = 0x0700;
 export const BIN_LOAD_SEGMENT = 0x0100;
+/** The image of an EXE program follows its PSP at 0700:0000. */
+export const EXE_LOAD_SEGMENT = 0x0710;
 /** Number of NOPs EMU8086 4.08 places after a loaded .COM image, before a final HLT. */
 export const COM_TAIL_NOPS = 20;
 const ROM_BASE = ROM_SEGMENT << 4;
@@ -137,15 +142,43 @@ export class DosEnvironment {
     this.screen.setMode(3); // EMU8086 4.08 starts with NUL characters (00 07) in video memory
   }
 
+  /** PSP as dumped by EMU8086 4.08 (`d 0700:0000`): INT 20h, an empty command tail, zeros elsewhere. */
+  private loadPsp(segment: number): void {
+    const psp = new Uint8Array(0x100);
+    psp[0] = 0xcd; psp[1] = 0x20; // INT 20h: a final RET lands here
+    psp[0x80] = 0; psp[0x81] = 0x0d; // empty command tail
+    this.mem.load(segment << 4, psp);
+  }
+
+  /** Loads an .EXE image: adds the load segment to its relocated words and sets the registers from the header. */
+  loadExe(image: Uint8Array, exe: ExeInfo): void {
+    const base = EXE_LOAD_SEGMENT << 4;
+    this.loadPsp(COM_LOAD_SEGMENT);
+    const loaded = image.slice();
+    for (const r of exe.relocations) {
+      const at = r.segment * 16 + r.offset;
+      const v = loaded[at] + (loaded[at + 1] << 8) + EXE_LOAD_SEGMENT;
+      loaded[at] = v & 0xff;
+      loaded[at + 1] = (v >> 8) & 0xff;
+    }
+    this.mem.load(base, loaded);
+    this.mem.load(base + image.length, [...new Array<number>(COM_TAIL_NOPS).fill(0x90), 0xf4]);
+    const c = this.cpu;
+    c.reset();
+    c.sregs[DS] = c.sregs[ES] = COM_LOAD_SEGMENT;
+    c.sregs[CS] = EXE_LOAD_SEGMENT + exe.cs;
+    c.sregs[SS] = EXE_LOAD_SEGMENT + exe.ss;
+    c.ip = exe.ip;
+    c.regs[SP] = exe.sp;
+    c.regs[CX] = image.length & 0xffff;
+    c.setFlagsWord(IF);
+  }
+
   /** Builds the PSP and stack for a .COM image and sets the CPU registers. */
   loadCom(image: Uint8Array, entry = 0x100): void {
     const seg = COM_LOAD_SEGMENT;
     const base = seg << 4;
-    // PSP as dumped by EMU8086 4.08 (`d 0700:0000`): INT 20h, an empty command tail, zeros elsewhere.
-    const psp = new Uint8Array(0x100);
-    psp[0] = 0xcd; psp[1] = 0x20; // INT 20h: a final RET lands here
-    psp[0x80] = 0; psp[0x81] = 0x0d; // empty command tail
-    this.mem.load(base, psp);
+    this.loadPsp(seg);
     this.mem.load(base + 0x100, image);
     // EMU8086 4.08's loader (not the assembler: the .com file has no padding) places 20 NOPs and a HLT
     // right after the image, so running off the end halts and reading past the data yields 90h.

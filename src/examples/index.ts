@@ -482,6 +482,124 @@ help db 'left button draws, any key exits$'
 `,
   },
   {
+    name: 'EXE program: segments',
+    fileName: 'exe_segments.asm',
+    expectScreen: 'sum: 50\nstack segment is used: yes',
+    source: `; An EXE program has several segments of up to 64 KB each.
+; The loader puts the program anywhere in memory, so the
+; addresses of the segments are known only when it starts.
+
+data segment
+    numbers dw 12, 7, 30, 1
+    count   equ ($ - numbers) / 2
+    text1   db "sum: $"
+    text2   db 13, 10, "stack segment is used: $"
+    yes     db "yes$"
+data ends
+
+stack segment stack
+    dw 64 dup(0)
+stack ends
+
+code segment
+start:
+    mov ax, data        ; DS does not point to the data yet
+    mov ds, ax
+
+    lea dx, text1
+    call print
+    lea si, numbers
+    mov cx, count
+    mov ax, 0
+next:
+    add ax, [si]
+    add si, 2
+    loop next
+    call print_number
+
+    lea dx, text2
+    call print
+    mov ax, ss
+    cmp ax, stack       ; SS was set from the EXE header
+    jne done
+    lea dx, yes
+    call print
+done:
+    mov ax, 4c00h
+    int 21h
+
+; prints the text at DS:DX
+print proc
+    push ax
+    mov ah, 9
+    int 21h
+    pop ax
+    ret
+print endp
+
+; prints AX as a decimal number
+print_number proc
+    mov bx, 10
+    mov cx, 0
+divide:
+    mov dx, 0
+    div bx
+    push dx             ; the last digit comes first
+    inc cx
+    cmp ax, 0
+    jne divide
+digit:
+    pop dx
+    add dl, '0'
+    mov ah, 2
+    int 21h
+    loop digit
+    ret
+print_number endp
+code ends
+
+end start
+`,
+  },
+  {
+    name: 'EXE program: .model small',
+    fileName: 'exe_model.asm',
+    expectScreen: 'EXE program',
+    source: `; The short way to write segments: .stack, .data and .code.
+
+.model small
+.stack 100h
+
+.data
+    text    db "EXE program", 0
+    colour  db 1
+
+.code
+start:
+    mov ax, @data
+    mov ds, ax
+    mov ax, 0b800h      ; ES points to the video memory
+    mov es, ax
+
+    mov di, 0
+    lea si, text
+next:
+    mov al, [si]
+    cmp al, 0
+    je done
+    mov ah, colour
+    mov es:[di], ax     ; a character and its colour
+    inc colour
+    inc si
+    add di, 2
+    jmp next
+done:
+.exit
+
+end start
+`,
+  },
+  {
     name: 'virtual device: LED display',
     fileName: 'led.asm',
     source: `; virtual device: the LED display shows the signed number in port 199 (one word).
@@ -814,6 +932,39 @@ org 100h
 ; add your code here
 
 ret
+`,
+  exe: `; You may customize this and other start-up templates;
+; this is the emu8086-web EXE template.
+
+data segment
+    ; add your data here
+    message db "press any key...$"
+data ends
+
+stack segment stack
+    dw 128 dup(0)
+stack ends
+
+code segment
+start:
+    mov ax, data        ; DS and ES do not point to your data at the start
+    mov ds, ax
+    mov es, ax
+
+    ; add your code here
+
+    lea dx, message
+    mov ah, 9
+    int 21h             ; print the message
+
+    mov ah, 1
+    int 21h             ; wait for a key
+
+    mov ax, 4c00h       ; exit to DOS
+    int 21h
+code ends
+
+end start               ; the first instruction of the program
 `,
   bin: `#make_bin#
 

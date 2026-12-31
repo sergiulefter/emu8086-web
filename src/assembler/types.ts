@@ -1,4 +1,6 @@
 /* GPL-3.0-only — see ADDITIONAL_TERMS.md */
+import type { ExeInfo } from './exe';
+
 export class AsmError extends Error {
   constructor(message: string, readonly line: number, readonly col: number, readonly length = 1) {
     super(message);
@@ -16,12 +18,14 @@ export interface Diagnostic {
   length: number;
 }
 
-export type OutputType = 'com' | 'bin';
+export type OutputType = 'com' | 'bin' | 'exe';
 
 export interface SourceMapEntry {
   line: number;
-  /** Offset (relative to the load segment) of the first emitted byte. */
+  /** Offset of the first emitted byte in its segment. */
   address: number;
+  /** Paragraph of that segment, relative to the load segment (programs with SEGMENT, .DATA, …; 0 otherwise). */
+  segment: number;
   length: number;
   /** True for DB/DW data, false for instructions. */
   isData: boolean;
@@ -29,8 +33,13 @@ export interface SourceMapEntry {
 
 export interface SymbolInfo {
   name: string;
-  kind: 'label' | 'var' | 'const' | 'proc';
+  kind: 'label' | 'var' | 'const' | 'proc' | 'segment';
+  /** Offset, constant value, or the paragraph of a segment. */
   value: number;
+  /** Paragraph of the segment holding the name, relative to the load segment (0 for constants). */
+  segment: number;
+  /** Name of that segment, '' outside SEGMENT … ENDS. */
+  segmentName: string;
   /** Element size for variables (1 = byte, 2 = word, 4 = dword). */
   size: number;
   /** Number of elements reserved by the defining directive. */
@@ -50,7 +59,10 @@ export interface AssembleResult {
   outputType: OutputType;
   /** Offset of bytes[0] within the load segment (100h for COM). */
   origin: number;
+  /** The program as loaded; an EXE file is this image after its header (`buildExe`). */
   bytes: Uint8Array;
+  /** Header fields and relocations of an EXE program. */
+  exe?: ExeInfo;
   /** Entry offset (END label, or origin). */
   entry: number;
   sourceMap: SourceMapEntry[];

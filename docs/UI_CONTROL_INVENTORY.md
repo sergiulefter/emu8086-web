@@ -23,7 +23,7 @@ Confidence is the confidence in the *EMU8086 behaviour* being reproduced.
 | Menu | Label | Purpose / effect in emu8086-web | Preconditions | Shortcut | Evidence | Status | Conf. |
 |---|---|---|---|---|---|---|---|
 | file | new ▸ com template | Replaces the document with the COM template (`org 100h … ret`); asks first if there are unsaved changes | — | — | BIN, TPL | implemented | high |
-| file | new ▸ exe template | EXE programs are not supported | — | — | BIN, TPL | disabled | high |
+| file | new ▸ exe template | Loads the EXE template | — | — | BIN, TPL | implemented | high |
 | file | new ▸ bin template | BIN template with `#make_bin#`, `#LOAD_SEGMENT=0500h#` … `HLT` | — | — | BIN, TPL | implemented | high |
 | file | new ▸ boot template | `#make_boot#`, `org 7c00h` template (loaded at 0000:7C00) | — | — | BIN, TPL | implemented | high |
 | file | examples ▸ | 10 bundled original examples, including the professor's H and diagonal HELLO | — | — | BIN, D-START | implemented (own example set) | high |
@@ -62,7 +62,7 @@ Confidence is the confidence in the *EMU8086 behaviour* being reproduced.
 
 | Label | Effect | Evidence | Status |
 |---|---|---|---|
-| new | Opens *choose code template* (COM, EXE disabled, BIN, BOOT, empty workspace) | BIN frmChooseTemplate | implemented (E2E) |
+| new | Opens *choose code template* (COM, EXE, BIN, BOOT, empty workspace) | BIN frmChooseTemplate | implemented (E2E) |
 | open | Same as file → open... | BIN | implemented |
 | examples ▾ | Button opens the first example; the arrow lists all examples | BIN, REF-01 | implemented |
 | save ▾ | Button saves; the arrow offers save as... | BIN, REF-01 | implemented |

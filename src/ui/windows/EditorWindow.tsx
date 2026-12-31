@@ -8,6 +8,7 @@ import { Window } from './Window';
 import { MenuBar, MenuPopup, ToolButton, type MenuDef, type MenuEntry } from '../Menu';
 import { Icons } from '../icons';
 import { store, useStore } from '../store';
+import { exeHeaderSize } from '../../assembler/exe';
 import * as A from '../actions';
 import { EXAMPLES } from '../../examples';
 import {
@@ -73,7 +74,7 @@ function editorMenus(): MenuDef[] {
           label: 'new',
           submenu: [
             { label: 'com template', action: () => A.newFromTemplate('com') },
-            { label: 'exe template', disabled: true, title: 'EXE programs (segments, relocation) are not supported yet' },
+            { label: 'exe template', action: () => A.newFromTemplate('exe') },
             { label: 'bin template', action: () => A.newFromTemplate('bin') },
             { label: 'boot template', action: () => A.newFromTemplate('boot') },
           ],
@@ -287,7 +288,7 @@ export function EditorWindow() {
 
   const asm = s.lastAssembly;
   const errors = asm ? asm.diagnostics.filter((d) => d.severity === 'error').length : 0;
-  const asmStatus = !asm ? '' : asm.ok ? `assembled: ${asm.bytes.length} bytes (${asm.outputType.toUpperCase()})` : `${errors} error${errors === 1 ? '' : 's'}`;
+  const asmStatus = !asm ? '' : asm.ok ? `assembled: ${asm.bytes.length + (asm.exe ? exeHeaderSize(asm.exe) : 0)} bytes (${asm.outputType.toUpperCase()})` : `${errors} error${errors === 1 ? '' : 's'}`;
 
   return (
     <Window

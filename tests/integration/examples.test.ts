@@ -40,6 +40,7 @@ describe('bundled examples assemble and run to a normal exit, or without an end'
 
   it('templates assemble', () => {
     expect(assemble(TEMPLATES.com).ok).toBe(true);
+    expect(assemble(TEMPLATES.exe).outputType).toBe('exe');
     const bin = assemble(TEMPLATES.bin);
     expect(bin.ok).toBe(true);
     const m = new Machine();

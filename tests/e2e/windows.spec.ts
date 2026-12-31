@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { readFile, stat } from 'node:fs/promises';
 import { fixture, freshApp, litPixels, pasteSource } from './helpers';
 
 test.beforeEach(async ({ page }) => freshApp(page));
@@ -176,6 +177,39 @@ test('new file from the code template dialog', async ({ page }) => {
   await page.getByRole('button', { name: 'OK' }).click();
   const text = await page.evaluate(() => (window as any).__studio.currentText());
   expect(text).toContain('#make_bin#');
+});
+
+test('an EXE program: template, variables, symbol table, saving and loading the file', async ({ page }) => {
+  await page.getByRole('button', { name: 'new', exact: true }).click();
+  await page.getByText('EXE template').click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await page.getByRole('button', { name: 'compile', exact: true }).click();
+  const st = page.getByTestId('assembler-status');
+  await expect(st).toContainText('noname.exe is assembled successfully into 823 bytes.');
+
+  await page.evaluate(() => (window as any).__studio.open('symbols'));
+  const symbols = page.locator('[data-win=symbols]');
+  await expect(symbols.locator('tr', { hasText: 'MESSAGE' })).toContainText('DATA');
+  await expect(symbols.locator('tr', { hasText: 'STACK' })).toContainText('SEGMENT');
+
+  await st.getByRole('button', { name: 'view' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByText('save executable file...').click()]);
+  expect(download.suggestedFilename()).toBe('noname.exe');
+  const file = await download.path();
+  expect((await stat(file)).size).toBe(823);
+
+  await st.getByRole('button', { name: 'run' }).click();
+  await expect(page.locator('[data-win=emulator]')).toContainText('noname.exe_');
+  await page.evaluate(() => (window as any).__studio.open('vars'));
+  await expect(page.getByTestId('vars')).toContainText('70h, 72h, 65h, 73h, 73h'); // "press"
+
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.locator('[data-win=emulator]').getByRole('button', { name: 'Load', exact: true }).click(),
+  ]);
+  await chooser.setFiles({ name: 'saved.exe', mimeType: 'application/octet-stream', buffer: await readFile(file) });
+  await expect(page.locator('[data-win=emulator]')).toContainText('saved.exe_');
+  await page.getByText('saved.exe is loaded (823 bytes).').waitFor();
 });
 
 test('the last editor stays on the task bar after Minimize or Close', async ({ page }) => {
