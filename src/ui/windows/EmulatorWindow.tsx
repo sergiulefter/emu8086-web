@@ -41,7 +41,7 @@ function emulatorMenus(): MenuDef[] {
         'sep',
         { label: 'reset emulator and ram', action: A.resetEmulator, disabled: !m.program },
         'sep',
-        { label: 'set command line parameters', disabled: true, title: 'not supported yet (the PSP command tail is always empty)' },
+        { label: 'set command line parameters', action: () => store.open('params') },
         'sep',
         { label: "save the emulator's state", disabled: true, title: 'not supported yet' },
         { label: 'load from previous state', disabled: true, title: 'not supported yet' },
@@ -64,7 +64,7 @@ function emulatorMenus(): MenuDef[] {
         'sep',
         { label: 'step back', shortcut: 'F6', action: A.stepBack, disabled: !m.canStepBack },
         'sep',
-        { label: 'stop on condition...', disabled: true, title: 'not supported yet' },
+        { label: 'stop on condition...', action: () => store.open('condition') },
         'sep',
         { label: `run until (${hex5(store.selectionOrIp())})`, shortcut: 'Ctrl+F8', action: A.runUntilSelected, disabled: !m.program },
         { label: 'run', shortcut: 'F9', action: A.toggleRun, disabled: !m.program || running },
@@ -506,6 +506,7 @@ export function EmulatorWindow() {
   else if (ses.running && m.waiting) status = '';
   else if (ses.running) status = `running... ${ses.runCount.toLocaleString('en-US')} instructions`;
   else if (m.waiting) status = '';
+  else if (m.conditionMet) status = 'the condition is true';
   const line = m.currentSourceLine();
 
   return (
@@ -593,7 +594,7 @@ export function EmulatorWindow() {
             { label: 'memory', action: () => store.open('memory') },
             { label: 'ALU', disabled: true, title: 'not supported yet' },
             { label: 'FPU', disabled: true, title: 'no 8087 coprocessor is emulated' },
-            { label: 'stop on condition', disabled: true, title: 'not supported yet' },
+            { label: 'stop on condition', action: () => store.open('condition') },
             'sep',
             { label: 'symbol table', action: () => store.open('symbols') },
             { label: 'listing', action: () => store.open('listing') },

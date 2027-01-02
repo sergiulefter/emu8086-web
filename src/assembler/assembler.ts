@@ -94,7 +94,7 @@ interface Val {
   para?: number;
 }
 
-const DATA_DIRECTIVES: Record<string, number> = { DB: 1, DW: 2, DD: 4 };
+const DATA_DIRECTIVES: Record<string, number> = { DB: 1, DW: 2, DD: 4, DQ: 8, DT: 10 };
 const IGNORED_DIRECTIVES = new Set(['NAME', 'TITLE', 'PAGE', 'ASSUME', '.8086', '.186', 'SUBTTL', '.LIST', '.NOLIST']);
 const SEGMENT_DIRECTIVES = new Set(['SEGMENT', 'ENDS', '.MODEL', '.DATA', '.CODE', '.STACK', '.STARTUP', '.EXIT']);
 const SEGMENT_ATTRIBUTES = new Set(['BYTE', 'WORD', 'DWORD', 'PARA', 'PAGE', 'PUBLIC', 'PRIVATE', 'COMMON', 'STACK', 'MEMORY', 'USE16']);
@@ -105,11 +105,8 @@ const UNSUPPORTED_DIRECTIVES: Record<string, string> = {
   '.DATA?': '.DATA? is not supported; use .DATA',
   '.CONST': '.CONST is not supported; use .DATA',
   '.FARDATA': '.FARDATA is not supported; use .DATA',
-  LABEL: 'the LABEL directive is not supported; use "name:" or a DB/DW variable',
   EXTRN: 'EXTRN/PUBLIC (multi-module programs) are not supported',
   PUBLIC: 'EXTRN/PUBLIC (multi-module programs) are not supported',
-  DQ: 'DQ (quad word) is not supported; use DD or DW',
-  DT: 'DT (ten bytes) is not supported',
 };
 
 const JCC: Record<string, number> = {
@@ -143,7 +140,7 @@ export const MNEMONICS = new Set<string>([
   ...OTHER_MNEMONICS,
 ]);
 export const DIRECTIVES = new Set<string>([
-  'ORG', 'DB', 'DW', 'DD', 'EQU', 'PROC', 'ENDP', 'END', 'DUP', 'OFFSET', 'PTR', 'BYTE', 'WORD', 'DWORD',
+  'ORG', ...Object.keys(DATA_DIRECTIVES), 'EQU', 'PROC', 'ENDP', 'END', 'DUP', 'OFFSET', 'PTR', 'BYTE', 'WORD', 'DWORD',
   'SHORT', 'NEAR', 'FAR', '.RADIX', 'INCLUDE', 'MACRO', 'ENDM', 'LOCAL', ...IGNORED_DIRECTIVES, ...SEGMENT_DIRECTIVES, ...Object.keys(UNSUPPORTED_DIRECTIVES),
 ]);
 
@@ -466,6 +463,16 @@ class Assembler {
         procStack.push({ name: first.upper, far, line, col: first.col });
         return false;
       }
+      if (d === 'LABEL' && !RESERVED.has(first.upper)) { // not `JMP label`: it is also a free name
+        this.checkName(first, line);
+        if (!toks[k + 2]) throw new AsmError(`LABEL needs a type, e.g. "${first.text} LABEL BYTE"`, line, second.col, second.text.length);
+        // EMU8086 reads any type and ignores it: the name is a label, so MOV AX, name loads its offset
+        this.defineSymbol(first, line, 'label', 0);
+        const st = this.newStmt(line, first.col, '', endCol, procFar);
+        st.label = { name: first.upper, col: first.col };
+        this.stmts.push(st);
+        return false;
+      }
       if (d === 'ENDP') {
         const top = procStack.pop();
         if (!top) throw new AsmError(`ENDP without matching PROC: ${first.text}`, line, first.col, first.text.length);
@@ -526,6 +533,10 @@ class Assembler {
       // EMU8086 accepts a bare ENDP: it closes the innermost PROC (its examples use it, nested PROCs included)
       if (!procStack.pop()) throw new AsmError('ENDP without matching PROC', line, opTok.col, opTok.text.length);
       return false;
+    }
+    if (op === 'LABEL') {
+      if (k > 0 && rest.length) return false; // `name: LABEL BYTE`: the colon has made the label
+      throw new AsmError('LABEL needs a name before it and a type after it (e.g. "buffer LABEL BYTE")', line, opTok.col, opTok.text.length);
     }
     if (op === 'PROC' || op === 'ENDP' || op === 'EQU') throw new AsmError(`${op} needs a name before it (e.g. "myproc ${op}")`, line, opTok.col, opTok.text.length);
 
@@ -745,7 +756,7 @@ class Assembler {
       case 'reg': throw new AsmError(`register ${e.reg.name} is not allowed in this expression`, line, e.col, e.reg.name.length);
       case 'mem': throw new AsmError('memory reference is not allowed in this expression', line, e.col);
       case 'seg': throw new AsmError('segment override is not allowed in this expression', line, e.col);
-      case 'dup': throw new AsmError('DUP is only allowed in DB/DW/DD', line, e.col);
+      case 'dup': throw new AsmError('DUP is only allowed in DB/DW/DD/DQ/DT', line, e.col);
       case 'un': {
         if (e.op === 'SEG' && this.segmented) {
           const a = this.evaluate(stripBrackets(e.e), line);
@@ -1107,9 +1118,10 @@ class Assembler {
 
   private memSize(st: Stmt, m: MemOperand, other?: Operand): 1 | 2 {
     const otherSize = other && other.kind === 'reg' ? other.reg.size : 0;
-    // A DD variable with a 16-bit register is a word access: EMU8086's own example loads DX:AX with
+    // A DD variable (also DQ and DT) with a 16-bit register is a word access: EMU8086's own example loads DX:AX with
     // `mov ax, binn` / `mov dx, [binn+2]`
-    if (m.size === 4 && !m.explicitSize && otherSize === 2) return 2;
+    if (m.size >= 4 && !m.explicitSize && otherSize === 2) return 2;
+    if (m.size > 4) throw new AsmError('a DQ or DT variable needs WORD PTR or BYTE PTR here', st.line, m.col);
     if (m.size === 4) throw new AsmError('DWORD operands are only valid for far JMP/CALL', st.line, m.col);
     if (m.size && otherSize && m.size !== otherSize) {
       const which = m.explicitSize ? 'the PTR size' : 'the variable size';
@@ -1157,9 +1169,18 @@ class Assembler {
   private encodeData(st: Stmt, size: number): number[] {
     const out: number[] = [];
     let count = 0;
+    if (size > 4) this.warn(`${st.op} is accepted here, but EMU8086 4.08 does not have it`, st.line, st.col, st.op.length);
     const emitValue = (e: Expr, toks: Token[]) => {
+      if (size > 4 && e.k !== 'str') {
+        const wide = this.wideLiteral(st, toks, size);
+        if (wide) {
+          out.push(...wide);
+          count++;
+          return;
+        }
+      }
       if (e.k === 'str' && (size === 1 || e.chars.length > 2)) {
-        if (size !== 1) throw new AsmError(`DW cannot be used to declare strings (use DB)`, st.line, e.col);
+        if (size !== 1) throw new AsmError(`${st.op} cannot be used to declare strings (use DB)`, st.line, e.col);
         out.push(...e.chars);
         count += e.chars.length;
         return;
@@ -1178,7 +1199,8 @@ class Assembler {
         // DD label is a far pointer; EMU8086 leaves the segment word 0
         this.relocAt.push(out.length + 2);
         out.push(...le16(v.v), ...le16(this.segs[v.seg].base / 16));
-      } else for (let i = 0; i < size; i++) out.push((v.v >> (8 * i)) & 0xff);
+      } else if (size > 4) out.push(...littleEndian(BigInt(v.v), size));
+      else for (let i = 0; i < size; i++) out.push((v.v >> (8 * i)) & 0xff);
       count++;
     };
     const items = (groups: Token[][], depth: number) => {
@@ -1228,6 +1250,7 @@ class Assembler {
         const e = p.parse();
         if (!p.atEnd()) {
           const t = p.peek()!;
+          if (size >= 4 && /^\.\d/.test(t.text)) throw new AsmError('real numbers are not supported', st.line, g[0].col);
           throw new AsmError(`unexpected '${t.text}' in ${st.op} list (missing comma?)`, st.line, t.col, t.text.length);
         }
         emitValue(e, g);
@@ -1241,6 +1264,32 @@ class Assembler {
       if (s && s.kind === 'var') s.count = count;
     }
     return out;
+  }
+
+  /**
+   * The bytes of a DQ or DT value written as one number, which JavaScript's numbers cannot hold exactly; null for
+   * any other expression. As in MASM, a decimal number after DT is packed BCD (two digits per byte, sign in the last).
+   */
+  private wideLiteral(st: Stmt, toks: Token[], size: number): number[] | null {
+    const signed = toks[0].text === '-' || toks[0].text === '+';
+    const t = toks[signed ? 1 : 0];
+    const tooLarge = (x: Token) => new AsmError(`number '${x.text}' is too large`, st.line, x.col, x.text.length);
+    if (!t?.wide || toks.length !== (signed ? 2 : 1)) {
+      const big = toks.find((x) => x.wide && x.wide.value > 0xffffffffn);
+      if (big) throw tooLarge(big);
+      return null;
+    }
+    const negative = toks[0].text === '-';
+    const { value, radix } = t.wide;
+    if (size === 10 && radix === 10) {
+      if (value >= 10n ** 18n) throw tooLarge(t);
+      const bcd = littleEndian(BigInt(`0x${value}`), size);
+      if (negative) bcd[9] = 0x80;
+      return bcd;
+    }
+    const bits = BigInt(size * 8);
+    if (negative ? value > 1n << (bits - 1n) : value >= 1n << bits) throw tooLarge(t);
+    return littleEndian(negative ? -value : value, size);
   }
 
   private encodeInstruction(st: Stmt): number[] {
@@ -1432,14 +1481,25 @@ class Assembler {
   private shortAccumulator(m: MemOperand, r: RegOperand): boolean {
     if (r.reg.code !== 0 || m.base >= 0 || m.index >= 0) return false;
     if (m.explicitSize && m.size === 4) return false;
-    return !m.varSize || m.varSize === r.reg.size || (m.varSize === 4 && r.reg.size === 2);
+    return !m.varSize || m.varSize === r.reg.size || (m.varSize >= 4 && r.reg.size === 2);
+  }
+
+  /** `label` or `label + 2`. */
+  private isLabel(e: Expr): boolean {
+    if (e.k === 'bin' && (e.op === '+' || e.op === '-')) return this.isLabel(e.l);
+    return e.k === 'sym' && ['label', 'proc'].includes(this.syms.get(e.name)?.kind ?? '');
   }
 
   private encodeMov(st: Stmt, ops: Operand[]): number[] {
     this.expectCount(st, ops, 2);
-    const a = ops[0];
+    let a = ops[0];
     let b = ops[1];
     const L = st.line;
+    if (a.kind === 'imm' && this.isLabel(a.expr)) {
+      // EMU8086 writes to memory in MOV label, x, with the size of x; no other instruction does that, and it never
+      // uses the short accumulator form here (varSize -1)
+      a = { kind: 'mem', size: (a.ptrSize ?? 0), explicitSize: !!a.ptrSize, varSize: -1, seg: -1, base: -1, index: -1, disp: a.expr, col: a.col };
+    }
     if (a.kind === 'imm' || a.kind === 'far') throw new AsmError('MOV: the destination cannot be an immediate value', L, a.col);
     if (b.kind === 'far') throw new AsmError('MOV: invalid source operand', L, b.col);
     if (a.kind === 'reg' && a.reg.isSeg) {
@@ -1690,6 +1750,10 @@ class Assembler {
 
 function le16(v: number): number[] {
   return [v & 0xff, (v >> 8) & 0xff];
+}
+
+function littleEndian(v: bigint, size: number): number[] {
+  return Array.from({ length: size }, (_, i) => Number((v >> BigInt(8 * i)) & 0xffn));
 }
 
 /** Reads `[x]` as `x` (for OFFSET var[2]); registers inside still fail when evaluated. */

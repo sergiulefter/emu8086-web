@@ -13,7 +13,7 @@ import { AX, BP, BX, CX, DI, DX, SI, SP } from '../cpu/cpu';
 import { physical } from '../cpu/memory';
 import type { AssembleResult } from '../assembler/types';
 import type { StopEvent } from '../dos/environment';
-import { Machine, hex4 } from './machine';
+import { Machine, hex4, type RunOutcome } from './machine';
 
 export interface Scheduler {
   schedule(fn: () => void, ms: number): unknown;
@@ -34,6 +34,7 @@ export const browserScheduler: Scheduler = {
 export type SessionEvent =
   | { kind: 'stop'; stop: StopEvent }
   | { kind: 'breakpoint'; address: string }
+  | { kind: 'condition' }
   | { kind: 'limit'; count: number }
   | { kind: 'until'; address: string };
 
@@ -206,7 +207,7 @@ export class EmulatorSession {
     const deadline = this.scheduler.now() + 12;
     const uses = m.env.mouse.reads + m.ports.deviceUses;
     let executed = 0;
-    let outcome: ReturnType<Machine['run']> | null = null;
+    let outcome: RunOutcome | null = null;
     // Untimed batches check the run-until target per instruction.
     if (this.untilAddress !== null) {
       for (; executed < batch; ) {
@@ -220,13 +221,14 @@ export class EmulatorSession {
           return;
         }
         if (!first && m.breakpoints.has(m.currentAddress())) {
-          outcome = { executed: true, stop: null, waiting: false, count: 0, breakpoint: true };
+          outcome = { executed: true, stop: null, waiting: false, count: 0, breakpoint: true, condition: false };
           break;
         }
         const r = m.step();
         if (r.executed) executed++;
-        if (r.stop || r.waiting || r.sleepMs) {
-          outcome = { ...r, count: executed, breakpoint: false };
+        const condition = m.conditionMet && !r.stop && !r.waiting;
+        if (r.stop || r.waiting || r.sleepMs || condition) {
+          outcome = { ...r, count: executed, breakpoint: false, condition };
           break;
         }
         if ((executed & 0x3ff) === 0 && this.scheduler.now() > deadline) break;
@@ -240,6 +242,12 @@ export class EmulatorSession {
     if (outcome?.stop) {
       this.running = false;
       this.emit({ kind: 'stop', stop: outcome.stop });
+      this.changed();
+      return;
+    }
+    if (outcome?.condition) {
+      this.running = false;
+      this.emit({ kind: 'condition' });
       this.changed();
       return;
     }

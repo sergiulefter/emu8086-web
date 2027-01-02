@@ -23,7 +23,7 @@ import { AX, BP, BX, CF, CPU, CS, CX, DI, DS, DX, ES, IF, SI, SP, SS, ZF, ROM_SE
 import { Memory, physical } from '../cpu/memory';
 import type { ExeInfo } from '../assembler/exe';
 import type { MemoryPreset } from '../assembler/types';
-import { BDA, TextScreen } from '../devices/vga/textmode';
+import { BDA, CP437, TextScreen } from '../devices/vga/textmode';
 import { MODE_13H, getPixel, isMode13, putPixel, setMode13 } from '../devices/vga/mode13';
 import { GraphicsTextScreen } from '../devices/vga/mode13text';
 import { MOUSE_BUTTONS, Mouse } from '../devices/mouse';
@@ -51,6 +51,10 @@ const KB_TAIL = BDA + 0x1c;
 const KB_START = 0x1e;
 const KB_END = 0x3e;
 export const KEYBOARD_CAPACITY = 15;
+/** The command tail in the PSP is 128 bytes: a length, the characters and a carriage return. */
+export const MAX_COMMAND_TAIL = 126;
+/** AH after every INT 17h function of EMU8086 4.08: acknowledged and selected, no error. */
+const PRINTER_STATUS = 0x50;
 
 export type StopReason =
   | 'exit' // DOS program termination (INT 20h, INT 21h/00h, INT 21h/4Ch)
@@ -99,6 +103,10 @@ export class DosEnvironment {
   /** Diagnostic log lines (port I/O, notes). */
   log: (line: string) => void = () => {};
   clock: Clock = { now: () => new Date() };
+  /** Prints a character (INT 21h/05h, INT 17h/00h). */
+  print: (code: number) => void = () => {};
+  /** Command tail of COM and EXE programs, starting with a space; placed in the PSP when the program is loaded. */
+  commandTail = '';
 
   constructor(readonly mem: Memory, readonly cpu: CPU) {
     this.textScreen = new TextScreen(mem);
@@ -142,11 +150,12 @@ export class DosEnvironment {
     this.screen.setMode(3); // EMU8086 4.08 starts with NUL characters (00 07) in video memory
   }
 
-  /** PSP as dumped by EMU8086 4.08 (`d 0700:0000`): INT 20h, an empty command tail, zeros elsewhere. */
+  /** PSP as dumped by EMU8086 4.08 (`d 0700:0000`): INT 20h, the command tail, zeros elsewhere (also in the FCBs). */
   private loadPsp(segment: number): void {
     const psp = new Uint8Array(0x100);
     psp[0] = 0xcd; psp[1] = 0x20; // INT 20h: a final RET lands here
-    psp[0x80] = 0; psp[0x81] = 0x0d; // empty command tail
+    const tail = Array.from(this.commandTail, dosCharacter).slice(0, MAX_COMMAND_TAIL);
+    psp.set([tail.length, ...tail, 0x0d], 0x80);
     this.mem.load(segment << 4, psp);
   }
 
@@ -324,6 +333,12 @@ export class DosEnvironment {
       case 0x21: this.int21(c, ah, stubIp); return;
       case 0x10: this.int10(c, ah); return;
       case 0x16: this.int16(c, ah, stubIp); return;
+      case 0x17:
+        // print, initialize, get status; DX (the printer number) is ignored. EMU8086 returns the same but prints nothing
+        if (ah > 2) { this.unsupported(`INT 17h function ${hex2(ah)}h`); return; }
+        if (ah === 0) this.print(c.regs[AX] & 0xff);
+        c.set8(4, PRINTER_STATUS);
+        return;
       case 0x33: this.int33(c); return;
       case 0x19: this.stop('reboot', 'program requested reboot. the emulator halted.'); return;
       case 0x11: c.regs[AX] = this.mem.read16(0x40, 0x10); return;
@@ -535,6 +550,12 @@ export class DosEnvironment {
         c.set8(0, ch);
         return;
       }
+      case 0x05: {
+        const ch = r[DX] & 0xff;
+        this.print(ch);
+        c.set8(0, ch);
+        return;
+      }
       case 0x06: {
         const dl = r[DX] & 0xff;
         if (dl === 0xff) {
@@ -659,6 +680,12 @@ export class DosEnvironment {
       this.screen.teletype(ch);
     }
   }
+}
+
+/** DOS code of a typed character, or a question mark when DOS does not have it. */
+function dosCharacter(c: string): number {
+  const code = c >= ' ' && c <= '~' ? c.charCodeAt(0) : CP437.indexOf(c);
+  return code > 0 ? code : 0x3f;
 }
 
 export function hex2(v: number): string {

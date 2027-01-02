@@ -11,6 +11,7 @@ import { CPU, CpuFault, CS, IF, ROM_SEGMENT } from '../cpu/cpu';
 import { Memory, physical } from '../cpu/memory';
 import { disassemble, type Disassembled } from '../cpu/disasm';
 import { Ports } from '../devices/ports';
+import { PRINTER_PORT } from '../devices/virtual/printer';
 import type { AssembleResult, SourceMapEntry, SymbolInfo } from '../assembler/types';
 import {
   BIN_LOAD_SEGMENT, COM_LOAD_SEGMENT, DosEnvironment, EXE_LOAD_SEGMENT, type ServiceState, type StopEvent,
@@ -91,6 +92,13 @@ export interface StepOutcome {
   sleepMs?: number;
 }
 
+export interface RunOutcome extends StepOutcome {
+  count: number;
+  breakpoint: boolean;
+  /** Stopped because `stopWhen` became true. */
+  condition: boolean;
+}
+
 export class Machine {
   readonly mem = new Memory();
   readonly cpu = new CPU(this.mem);
@@ -108,6 +116,12 @@ export class Machine {
    */
   lastLine: number | null = null;
   readonly breakpoints = new Set<number>();
+  /** "Stop on condition": checked after every instruction. */
+  stopWhen: (() => boolean) | null = null;
+  /** The last instruction made the condition true. */
+  conditionMet = false;
+  /** Called before a DOS or BIOS service prints a character. */
+  onPrint: (() => void) | null = null;
   private history = new HistoryRing(DEFAULT_HISTORY_LIMIT);
   /** Monotonic counter of state changes for UI subscribers. */
   revision = 0;
@@ -120,6 +134,11 @@ export class Machine {
     this.env.log = (line) => this.addLog(line);
     this.ports.log = (line) => this.addLog(line);
     this.cpu.ports = this.ports;
+    // as in EMU8086, INT 21h/05h hands the character to the virtual printer
+    this.env.print = (code) => {
+      this.onPrint?.();
+      this.ports.output(PRINTER_PORT, code, false);
+    };
     this.env.initMachine();
   }
 
@@ -129,6 +148,12 @@ export class Machine {
   }
 
   // ------------------------------------------------------------- loading
+  /** Command-line parameters for COM and EXE programs, used from the next reset on and kept for other programs. */
+  setCommandLine(text: string): void {
+    // DOS keeps the space after the program name; EMU8086 adds it too
+    this.env.commandTail = !text.trim() ? '' : text.startsWith(' ') ? text : ` ${text}`;
+  }
+
   load(result: AssembleResult, fileName: string): void {
     if (!result.ok) throw new Error('cannot load a program that failed to assemble');
     const loadSegment = result.outputType === 'com'
@@ -155,6 +180,7 @@ export class Machine {
   reset(): void {
     this.env.initMachine();
     this.stopEvent = null;
+    this.conditionMet = false;
     this.waiting = false;
     this.history = new HistoryRing(this.history.capacity);
     this.log.length = 0;
@@ -247,6 +273,7 @@ export class Machine {
     if (stop) this.stopEvent = stop;
     const line = this.currentSourceLine();
     if (line !== null) this.lastLine = line;
+    this.conditionMet = this.stopWhen?.() ?? false;
     this.pushHistory(entry);
     this.revision++;
     return { executed: true, stop, waiting, sleepMs };
@@ -293,6 +320,7 @@ export class Machine {
     c.instructionCount = e.count;
     this.env.state = e.state;
     this.stopEvent = e.stop;
+    this.conditionMet = false;
     this.waiting = e.waiting;
     this.lastLine = e.lastLine;
     this.revision++;
@@ -301,25 +329,26 @@ export class Machine {
 
   /**
    * Executes up to `maxInstructions` instructions, stopping at breakpoints
-   * (except at the starting address), terminal events, keyboard waits and
+   * (except at the starting address), when the condition is true, terminal events, keyboard waits and
    * sleeps.
    */
   run(
     maxInstructions: number, deadline = Infinity, now: () => number = () => performance.now(), skipFirstBreakpoint = true,
-  ): StepOutcome & { count: number; breakpoint: boolean } {
+  ): RunOutcome {
     let count = 0;
     let first = skipFirstBreakpoint;
     while (count < maxInstructions) {
       if (!first && this.breakpoints.size && this.breakpoints.has(this.currentAddress())) {
-        return { executed: count > 0, stop: null, waiting: false, count, breakpoint: true };
+        return { executed: count > 0, stop: null, waiting: false, count, breakpoint: true, condition: false };
       }
       first = false;
       const r = this.step();
       if (r.executed) count++;
-      if (r.stop || r.waiting || r.sleepMs) return { ...r, count, breakpoint: false };
+      const condition = this.conditionMet && !r.stop && !r.waiting;
+      if (r.stop || r.waiting || r.sleepMs || condition) return { ...r, count, breakpoint: false, condition };
       if ((count & 0x3ff) === 0 && now() > deadline) break;
     }
-    return { executed: count > 0, stop: null, waiting: false, count, breakpoint: false };
+    return { executed: count > 0, stop: null, waiting: false, count, breakpoint: false, condition: false };
   }
 
   // ------------------------------------------------------------- queries

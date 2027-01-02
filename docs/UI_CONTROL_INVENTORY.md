@@ -90,13 +90,14 @@ a `.asm` file on the editor opens it. Implemented.
 | file | reload | Assembles the current editor source again and restarts it. If assembly fails, the stale program is not run | — | F4 | BIN; see KNOWN_UI_DIFFERENCES.md | implemented (E2E) |
 | file | examples ▸ | Loads an example into the editor and emulates it | — | — | BIN | implemented |
 | file | reset emulator and ram | Same as the reset button | program loaded | — | BIN | implemented |
-| file | set command line parameters; save the emulator's state; load from previous state | — | — | — | BIN | disabled |
+| file | set command line parameters | Asks for the parameters that COM and EXE programs find at offset 80h of the PSP, then offers to reload the program. Cancel removes them | — | — | BIN | implemented (E2E) |
+| file | save the emulator's state; load from previous state | — | — | — | BIN | disabled |
 | file | close the emulator | Stops Run and closes the window (the machine state is kept) | — | — | BIN | implemented |
 | math | multi base calculator / base converter | As in the editor | — | — | BIN | implemented |
 | debug | single step | Executes exactly one instruction at CS:IP | program loaded, not terminated | F8 | BIN, D-START | implemented (T001/T003) |
 | debug | step over | CALL / INT / LOOP / REP run at full speed until the following instruction | as above | Shift+F8 | BIN, D-ISA | implemented (tests) |
 | debug | step back | Exact reversal of the previous instruction (registers, flags, memory, screen, keyboard buffer) | history not empty | F6 | BIN, D-START, VER | implemented (T010) |
-| debug | stop on condition... | — | — | — | BIN, D-SOC | disabled |
+| debug | stop on condition... | Window with an operand (register, byte or word in memory, flag), a comparison and an expression. While it is open, a run stops after the instruction that makes the condition true, and the window turns red | — | — | BIN, D-SOC | implemented (E2E) |
 | debug | run until (address) | Runs until CS:IP reaches the selected disassembly line | program loaded | Ctrl+F8 | BIN | implemented (tests) |
 | debug | run / stop | Run toggle and explicit stop | — | F9 / — | BIN | implemented |
 | debug | set break point / clear break point / show current break point | Break points at the selected line. Several are allowed; EMU8086 allows one | — | — | BIN | implemented (E2E) |
@@ -134,7 +135,7 @@ a `.asm` file on the editor opens it. Implemented.
 | screen | Shows the emulator screen | implemented |
 | source | Shows the original source code window | implemented |
 | reset | Restores the IVT, clears the screen and RAM, reloads the program | implemented (E2E T008) |
-| aux | Popup: memory (tabled viewer/editor), symbol table, listing; ALU, FPU and stop on condition are disabled | implemented |
+| aux | Popup: memory (tabled viewer/editor), stop on condition, symbol table, listing; ALU and FPU are disabled | implemented |
 | vars | Variables window: size, elements, show as (hex/bin/octal/signed/unsigned/ascii), **edit** (accepts `5, 0Ah, 'text'`) | implemented |
 | debug | Debug log: `r`, `r reg val`, `rf`, `t`, `p`, `d`, `u`, `e`, `?`, `cls`; logs port I/O | implemented (unit tests) |
 | stack | Words from SS:SP-8 to SS:SP+64, with `<` marking the top | implemented (row format unverified) |

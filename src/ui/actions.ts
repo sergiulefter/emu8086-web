@@ -217,6 +217,21 @@ export function resetEmulator(): void {
   store.screenHadOutput = false;
 }
 
+/** The "set command line parameters" dialog: the program sees the new parameters after a reload. */
+export function setCommandLine(text: string): void {
+  const m = store.session.machine;
+  m.setCommandLine(text);
+  store.close('params');
+  if (!m.program) return;
+  const name = m.program.executableName.replace(/\.[^.]*$/, '');
+  store.askConfirm({
+    title: 'reload?',
+    icon: 'info',
+    text: `reload: "${name}${m.env.commandTail}" ?`,
+    buttons: [{ label: 'yes', default: true, action: resetEmulator }, { label: 'no' }],
+  });
+}
+
 /** EMU8086 "reload": assemble the current editor source again and restart it. */
 export function reload(): void {
   if (store.wins.message.open) store.close('message');
@@ -275,7 +290,11 @@ export const DOCUMENTATION_URL = 'documentation/';
 
 /** F1 / help: EMU8086 opens its HTML documentation in a separate window; reuse one browser tab for it. */
 export function openHelp(): void {
-  window.open(new URL(DOCUMENTATION_URL, document.baseURI).href, 'emu8086-documentation');
+  openDocument('');
+}
+
+export function openDocument(page: string): void {
+  window.open(new URL(DOCUMENTATION_URL + page, document.baseURI).href, 'emu8086-documentation');
 }
 
 /** help → check for an update: the browser version is always the one just loaded from the web. */

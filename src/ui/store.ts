@@ -19,11 +19,12 @@ import { StepperMotor } from '../devices/virtual/stepper';
 import { Thermometer } from '../devices/virtual/thermometer';
 import { VgaState } from '../devices/virtual/vgaState';
 import { beep } from './sound';
+import { DEFAULT_CONDITION, conditionTest, type StopCondition } from './stopCondition';
 
 export type WinId =
   | 'editor' | 'emulator' | 'screen' | 'source' | 'viewer' | 'flags' | 'stack' | 'vars' | 'debug'
   | 'memory' | 'calculator' | 'convertor' | 'ascii' | 'options' | 'about' | 'status'
-  | 'message' | 'symbols' | 'listing' | 'template' | 'lexflags' | 'goto' | 'find' | 'confirm' | DeviceId;
+  | 'message' | 'symbols' | 'listing' | 'template' | 'lexflags' | 'goto' | 'find' | 'confirm' | 'condition' | 'params' | DeviceId;
 
 export interface Win {
   id: WinId;
@@ -131,6 +132,8 @@ function defaultLayout(): Record<WinId, Omit<Win, 'id' | 'z' | 'open' | 'minimiz
     goto: center(300, 140),
     find: center(400, 170),
     confirm: center(360, 170),
+    condition: { x: Math.max(10, Math.min(182, vw - 430)), y: 182, w: 420, h: 114 }, // EMU8086 4.08
+    params: center(363, 149),
     led: { x: Math.max(10, vw - 179), y: 12, w: 167, h: 104 },
     traffic: { x: Math.max(10, vw - 239), y: 122, w: 227, h: 288 },
     simple: { x: Math.max(10, vw - 284), y: 422, w: 272, h: 197 },
@@ -168,6 +171,8 @@ export const WINDOW_TITLES: Record<WinId, string> = {
   goto: 'go to line',
   find: 'find',
   confirm: 'message',
+  condition: 'stop on condition',
+  params: 'set command line parameters',
   led: 'LED display',
   traffic: 'Traffic Lights',
   simple: 'simple io test',
@@ -181,12 +186,12 @@ export const WINDOW_TITLES: Record<WinId, string> = {
 /** Windows reachable from the task bar (dialogs are not listed). */
 export const TASK_WINDOWS: WinId[] = [
   'editor', 'emulator', 'screen', 'source', 'viewer', 'flags', 'stack', 'vars', 'debug', 'memory',
-  'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags',
+  'calculator', 'convertor', 'ascii', 'symbols', 'listing', 'lexflags', 'condition',
   'led', 'traffic', 'simple', 'printer', 'vga', 'thermometer', 'stepper', 'robot',
 ];
 
 /** Windows that are not resizable (as in EMU8086); a saved size from an older layout is ignored. */
-const FIXED_SIZE = new Set<WinId>(['ascii', 'led', 'traffic', 'simple', 'vga', 'thermometer', 'stepper', 'robot']);
+const FIXED_SIZE = new Set<WinId>(['ascii', 'condition', 'params', 'led', 'traffic', 'simple', 'vga', 'thermometer', 'stepper', 'robot']);
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -243,6 +248,8 @@ export class AppStore {
   /** The source text that the loaded program was assembled from. */
   loadedSource = '';
   bookmarks: number[] = [];
+  /** "Stop on condition"; it works while its window is open, as in EMU8086. */
+  condition: StopCondition = DEFAULT_CONDITION;
   /** Virtual devices that do something by themselves, while their windows are open. */
   readonly devices: { printer?: Printer; vga?: VgaState; thermometer?: Thermometer; stepper?: StepperMotor; robot?: Robot } = {};
 
@@ -281,6 +288,7 @@ export class AppStore {
     this.session.instructionLimit = this.settings.instructionLimit;
     this.session.subscribe(() => this.onSessionChange());
     this.session.onEvent((e) => this.onSessionEvent(e));
+    this.session.machine.onPrint = () => this.showPrinter();
   }
 
   subscribe = (fn: () => void): (() => void) => {
@@ -301,6 +309,7 @@ export class AppStore {
     w.open = true;
     w.minimized = false;
     this.connectDevice(id);
+    if (id === 'condition') this.setCondition({});
     this.focus(id);
   }
 
@@ -324,6 +333,7 @@ export class AppStore {
     w.open = false;
     w.minimized = false;
     w.maximized = false;
+    if (id === 'condition') this.setCondition({});
     if (id === 'message') this.message = null;
     if (id === 'confirm') this.confirm = null;
     if (this.active === id) this.activateTopmost();
@@ -555,6 +565,23 @@ export class AppStore {
     }
   }
 
+  /** DOS and BIOS services print on the virtual printer: opens it above the active window, which stays active. */
+  private showPrinter(): void {
+    if (this.devices.printer) return;
+    const { active } = this;
+    this.open('printer');
+    this.active = active;
+  }
+
+  /** Changes the "stop on condition" window, and the test that runs after every instruction. */
+  setCondition(c: Partial<StopCondition>): void {
+    const m = this.session.machine;
+    this.condition = { ...this.condition, ...c };
+    m.stopWhen = this.wins.condition.open ? conditionTest(m, this.condition) : null;
+    m.conditionMet = false;
+    this.emit();
+  }
+
   /** Opens the virtual devices a program names with `#start=…#`, above the emulator, which stays the active window. */
   private startDevices(programs: string[]): void {
     const unknown: string[] = [];
@@ -624,6 +651,9 @@ export class AppStore {
       }
       case 'breakpoint':
         this.showMessage({ title: 'message', text: `break point encountered at: ${e.address}`, icon: 'info' });
+        break;
+      case 'condition': // its window turns red
+        this.wins.condition.minimized = false;
         break;
       case 'until':
         break;

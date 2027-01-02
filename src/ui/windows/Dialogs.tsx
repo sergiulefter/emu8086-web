@@ -5,6 +5,9 @@ import { Icons } from '../icons';
 import { MenuPopup } from '../Menu';
 import { store, useStore, type MessageBox } from '../store';
 import * as A from '../actions';
+import { MAX_COMMAND_TAIL } from '../../dos/environment';
+import { OPERANDS, RELATIONS, expressionValue, inMemory, type Relation } from '../stopCondition';
+import { parseAddress } from '../addressParser';
 import { SCREEN_FONTS } from './ScreenWindow';
 import { getLatestReleaseTag } from '../../latestRelease';
 import { APP_VERSION, REPO_URL, SOURCE_URL } from '../../version';
@@ -192,6 +195,71 @@ export function GotoDialog() {
           <button className="btn3d" type="button" onClick={() => store.close('goto')}>Cancel</button>
         </div>
       </form>
+    </Window>
+  );
+}
+
+// ------------------------------------------------------------ command line parameters
+export function ParametersDialog() {
+  const s = useStore();
+  return (
+    <Window id="params" title="set command line parameters" icon={<Icons.appTool />} tool resizable={false}>
+      <form
+        className="dlg params"
+        onSubmit={(e) => {
+          e.preventDefault();
+          A.setCommandLine(new FormData(e.currentTarget).get('parameters') as string);
+        }}
+      >
+        <span>enter command line parameters, or click cancel to reset.</span>
+        <div className="buttons">
+          <button className="btn3d" type="submit">OK</button>
+          <button className="btn3d" type="button" onClick={() => A.setCommandLine('')}>Cancel</button>
+        </div>
+        <input className="sunken" name="parameters" aria-label="command line parameters" autoFocus spellCheck={false} autoComplete="off"
+          maxLength={MAX_COMMAND_TAIL - 1} defaultValue={s.session.machine.env.commandTail.trimStart()} onFocus={(e) => e.target.select()}
+          onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') store.close('params'); }} />
+      </form>
+    </Window>
+  );
+}
+
+// ------------------------------------------------------------ stop on condition
+/** EMU8086 4.08's window: it stops a run after the instruction that makes the condition true, and turns red. */
+export function ConditionWindow() {
+  const s = useStore();
+  const c = s.condition;
+  const m = s.session.machine;
+  const met = m.conditionMet;
+  const wrong = c.expression.trim() !== '' && expressionValue(c.expression) === null;
+  const wrongAddress = inMemory(c.operand) && !parseAddress(c.address, m);
+  return (
+    <Window id="condition" title="stop on condition" icon={<Icons.appCondition />} maximizable={false} resizable={false}>
+      <div className={`condition ${met ? 'met' : ''}`} data-testid="condition">
+        <label>
+          operand
+          <select className="sunken" value={c.operand} onChange={(e) => s.setCondition({ operand: e.target.value })}>
+            {OPERANDS.map((o) => <option key={o}>{o}</option>)}
+          </select>
+        </label>
+        <label>
+          condition
+          <select className="sunken" value={c.relation} onChange={(e) => s.setCondition({ relation: e.target.value as Relation })}>
+            {RELATIONS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </label>
+        <label>
+          expression
+          <input className="sunken" value={c.expression} spellCheck={false} autoComplete="off"
+            onChange={(e) => s.setCondition({ expression: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+        </label>
+        {inMemory(c.operand) && (
+          <input className={`sunken at ${wrongAddress ? 'wrong' : ''}`} aria-label="address" title="an address such as 0700:0100 or DS:[BX], or the name of a variable"
+            value={c.address} spellCheck={false} onChange={(e) => s.setCondition({ address: e.target.value })} onKeyDown={(e) => e.stopPropagation()} />
+        )}
+        {met ? <b role="status">the condition is true</b> : <span className={`hint ${wrong ? 'wrong' : ''}`}>hex values must start with 0 and have h suffix.</span>}
+        <button className="btn3d" title="help" aria-label="help" onClick={() => A.openDocument('stop_on_condition.html')}>?</button>
+      </div>
     </Window>
   );
 }

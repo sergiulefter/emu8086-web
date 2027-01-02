@@ -40,7 +40,7 @@ export interface SymbolInfo {
   segment: number;
   /** Name of that segment, '' outside SEGMENT … ENDS. */
   segmentName: string;
-  /** Element size for variables (1 = byte, 2 = word, 4 = dword). */
+  /** Element size for variables (1 = DB, 2 = DW, 4 = DD, 8 = DQ, 10 = DT). */
   size: number;
   /** Number of elements reserved by the defining directive. */
   count: number;

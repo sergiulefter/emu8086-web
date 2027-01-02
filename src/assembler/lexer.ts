@@ -22,6 +22,8 @@ export interface Token {
   /** Numeric value (num) or character codes (str). */
   value: number;
   chars?: number[];
+  /** Exact value and base of a number after DQ or DT, which can have more than 32 bits. */
+  wide?: { value: bigint; radix: number };
   /** 1-based column. */
   col: number;
 }
@@ -79,7 +81,14 @@ export function lexLine(text: string, line: number, defaultRadix = 10): LexedLin
       let j = i;
       while (j < text.length && /[0-9A-Za-z_]/.test(text[j])) j++;
       const spelled = text.slice(i, j);
-      tokens.push({ kind: 'num', text: spelled, upper: spelled.toUpperCase(), value: parseNumber(spelled, line, col, defaultRadix), col });
+      const token: Token = { kind: 'num', text: spelled, upper: spelled.toUpperCase(), value: 0, col };
+      if (tokens.some((t) => t.upper === 'DQ' || t.upper === 'DT')) {
+        const { radix, digits } = readDigits(spelled, line, col, defaultRadix);
+        const value = digits.reduce((v, d) => v * BigInt(radix) + BigInt(d), 0n);
+        token.wide = { value, radix };
+        token.value = Number(value);
+      } else token.value = parseNumber(spelled, line, col, defaultRadix);
+      tokens.push(token);
       i = j;
       continue;
     }
@@ -106,8 +115,16 @@ export function lexLine(text: string, line: number, defaultRadix = 10): LexedLin
   return { tokens, commentCol };
 }
 
-/** Parses one numeric literal, reporting the exact offending digit on error. */
+/** Parses one numeric literal of up to 32 bits. */
 export function parseNumber(spelled: string, line: number, col: number, defaultRadix = 10): number {
+  const { radix, digits } = readDigits(spelled, line, col, defaultRadix);
+  const value = digits.reduce((v, d) => v * radix + d, 0);
+  if (value > 0xffffffff) throw new AsmError(`number '${spelled}' is too large`, line, col, spelled.length);
+  return value;
+}
+
+/** Base and digits of a numeric literal, reporting the exact offending digit on error. */
+function readDigits(spelled: string, line: number, col: number, defaultRadix: number): { radix: number; digits: number[] } {
   const lower = spelled.toLowerCase();
   const fail = (msg: string, at = 0, len = spelled.length): never => {
     throw new AsmError(msg, line, col + at, len);
@@ -133,8 +150,7 @@ export function parseNumber(spelled: string, line: number, col: number, defaultR
     else if (last === 'd') { radix = 10; suffixName = 'decimal'; body = lower.slice(0, -1); explicitRadix = true; }
   }
   if (body.length === 0) fail(`invalid number '${spelled}'`);
-  let value = 0;
-  let digits = 0;
+  const digits: number[] = [];
   for (let k = 0; k < body.length; k++) {
     const ch = body[k];
     if (ch === '_') {
@@ -150,10 +166,8 @@ export function parseNumber(spelled: string, line: number, col: number, defaultR
         ? `: hexadecimal numbers need an 'h' suffix (e.g. ${spelled}h)` : '';
       fail(`invalid ${suffixName} digit '${spelled[bodyStart + k]}' in '${spelled}'${hint}`, bodyStart + k, 1);
     }
-    value = value * radix + d;
-    digits++;
+    digits.push(d);
   }
-  if (digits === 0) fail(`invalid number '${spelled}'`);
-  if (value > 0xffffffff) fail(`number '${spelled}' is too large`);
-  return value;
+  if (digits.length === 0) fail(`invalid number '${spelled}'`);
+  return { radix, digits };
 }

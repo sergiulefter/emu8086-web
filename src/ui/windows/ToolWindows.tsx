@@ -354,15 +354,19 @@ export function StackWindow() {
 // ============================================================ variables
 type ShowAs = 'hex' | 'bin' | 'octal' | 'signed' | 'unsigned' | 'ascii';
 
-function fmt(v: number, size: number, as: ShowAs): string {
-  const bits = size * 8;
+/** Directive and type name of each variable size. */
+const DATA_SIZES: Record<number, [directive: string, type: string]> = {
+  1: ['db', 'byte'], 2: ['dw', 'word'], 4: ['dd', 'dword'], 8: ['dq', 'qword'], 10: ['dt', 'tbyte'],
+};
+
+function fmt(v: bigint, size: number, as: ShowAs): string {
   switch (as) {
     case 'hex': return v.toString(16).toUpperCase().padStart(size * 2, '0') + 'h';
-    case 'bin': return v.toString(2).padStart(bits, '0') + 'b';
+    case 'bin': return v.toString(2).padStart(size * 8, '0') + 'b';
     case 'octal': return v.toString(8) + 'o';
     case 'unsigned': return String(v);
-    case 'signed': return String(v >= 2 ** (bits - 1) ? v - 2 ** bits : v);
-    case 'ascii': return size === 1 ? (v >= 32 ? `'${CP437[v]}'` : String(v)) : fmt(v, size, 'hex');
+    case 'signed': return String(BigInt.asIntN(size * 8, v));
+    case 'ascii': return size === 1 ? (v >= 32n ? `'${CP437[Number(v)]}'` : String(v)) : fmt(v, size, 'hex');
   }
 }
 
@@ -387,8 +391,8 @@ export function VarsWindow() {
     const n = countOf(v.name, v.count);
     const parts = [];
     for (let i = 0; i < n; i++) {
-      let val = 0;
-      for (let b = size - 1; b >= 0; b--) val = val * 256 + m.mem.read8(physical(segOf(v), v.value + i * size + b));
+      let val = 0n;
+      for (let b = size - 1; b >= 0; b--) val = val * 256n + BigInt(m.mem.read8(physical(segOf(v), v.value + i * size + b)));
       parts.push(fmt(val, size, asOf(v.name, size)));
     }
     return parts.join(', ');
@@ -401,7 +405,7 @@ export function VarsWindow() {
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <span>size:</span>
             <select className="sunken" value={sizeOf(current.name, current.size || 1)} onChange={(e) => setSizeOverride({ ...sizeOverride, [current.name]: Number(e.target.value) })}>
-              <option value={1}>byte</option><option value={2}>word</option><option value={4}>dword</option>
+              {Object.entries(DATA_SIZES).map(([size, [, type]]) => <option key={size} value={size}>{type}</option>)}
             </select>
             <span>elements:</span>
             <input className="sunken" style={{ width: 44 }} type="number" min={1} max={256} value={countOf(current.name, current.count)}
@@ -414,7 +418,7 @@ export function VarsWindow() {
           </div>
         )}
         <div className="plain-list sunken mono" data-testid="vars">
-          {!vars.length && <div style={{ padding: 6, fontFamily: 'var(--ui-font)', fontSize: 12 }}>no variables are defined (DB / DW / DD with a name).</div>}
+          {!vars.length && <div style={{ padding: 6, fontFamily: 'var(--ui-font)', fontSize: 12 }}>no variables are defined (DB, DW or DD with a name).</div>}
           <table>
             <tbody>
               {vars.map((v) => (
@@ -433,7 +437,7 @@ export function VarsWindow() {
               e.preventDefault();
               const text = (new FormData(e.currentTarget).get('v') as string) ?? '';
               const size = sizeOf(current.name, current.size || 1);
-              const r = assemble(`${size === 1 ? 'db' : size === 2 ? 'dw' : 'dd'} ${text}`);
+              const r = assemble(`${DATA_SIZES[size][0]} ${text}`);
               if (!r.ok) {
                 setErr(r.diagnostics[0]?.message ?? 'invalid value');
                 return;
@@ -475,7 +479,7 @@ export function SymbolsWindow() {
                 <td>{x.kind === 'const' || x.kind === 'segment' ? '-' : hex4(x.value)}</td>
                 <td>{x.kind === 'var' ? x.size : '-'}</td>
                 <td>{x.kind === 'var' ? x.count : '-'}</td>
-                <td>{x.kind === 'const' ? `CONST ${x.value}` : x.kind === 'var' ? (x.size === 1 ? 'BYTE' : x.size === 2 ? 'WORD' : 'DWORD') : x.kind === 'proc' ? 'PROC' : x.kind === 'segment' ? 'SEGMENT' : 'LABEL'}</td>
+                <td>{x.kind === 'const' ? `CONST ${x.value}` : x.kind === 'var' ? DATA_SIZES[x.size][1].toUpperCase() : x.kind === 'proc' ? 'PROC' : x.kind === 'segment' ? 'SEGMENT' : 'LABEL'}</td>
                 <td>{x.line}</td>
               </tr>
             ))}

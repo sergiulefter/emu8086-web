@@ -38,6 +38,8 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | `name: DB …` | a label, not a variable, as in EMU8086 (`mov dx, msg` loads the offset of msg) |
 | `name MACRO p1, p2 … ENDM` (or `name ENDM`), `LOCAL` | supported as in EMU8086 4.08: defined before use; arguments split by commas or blanks, quotes keep a string whole; textual, case-insensitive substitution (not in the instruction name or inside quotes); missing arguments are empty, extra ones ignored; `LOCAL x` becomes `X_LOC<n>TMP`; errors point at the call line |
 | `INCLUDE 'emu8086.inc'` (quoted or bare name) | supported: EMU8086 4.08's emu8086.inc is bundled unchanged (PRINT, PRINTN, PUTC, GOTOXY, CURSOROFF, CURSORON and the DEFINE_… procedures). Other file names are reported as not found. |
+| `name LABEL type` | supported: a plain label, the type is ignored, as in EMU8086. `MOV name, x` writes to memory there, also for `name:` labels |
+| `DQ`, `DT` | an extra with a warning (EMU8086 4.08 rejects them): 8 and 10 bytes, integers only; a decimal number after `DT` is packed BCD |
 | `EQU` (numeric, text, strings; an EQU of a variable acts as that variable), `=` (redefinable) | supported |
 | `name PROC [NEAR\|FAR]` / `name ENDP` (names must match; RET in a FAR PROC → RETF; `CALL far_proc` → `PUSH CS` + `CALL`, or a far call when it is in another segment), `END [label]` (also the BIN entry point) | supported |
 | `NAME`, `TITLE`, `PAGE`, `ASSUME`, `.8086`, `.186`, `SUBTTL` | accepted and ignored |
@@ -53,7 +55,7 @@ when the immediate fits in -128..255 or there is no immediate (`MOV [BX], 5`, `I
 | `name SEGMENT [attributes]` / `[name] ENDS` | supported: with `END label` they make an EXE program (512-byte header, relocations), without it a BIN program, as in EMU8086. Attributes and `ASSUME` are accepted and change nothing, except `STACK`: that segment, or one named `stack`, gives SS:SP. A segment cannot be opened twice |
 | `.MODEL`, `.STACK [size]`, `.DATA`, `.CODE`, `@data`, `@code`, `.STARTUP`, `.EXIT` | supported: an EXE program, or a COM program with `.MODEL TINY` or `ORG 100h` (`.DATA` is then a jump to `.CODE`, as in EMU8086). `@code` is an extra |
 | `#make_exe#` | supported: an EXE program also without segments |
-| `.DATA?`, `.CONST`, `.FARDATA`, `GROUP`, `LABEL`, `EXTRN/PUBLIC`, `DQ`, `DT` | explicit "not supported" diagnostic |
+| `.DATA?`, `.CONST`, `.FARDATA`, `GROUP`, `EXTRN/PUBLIC` | explicit "not supported" diagnostic |
 | `#start=program.exe#` | opens a virtual device when the program is loaded, see "Virtual devices" below. As in EMU8086 the case does not matter, `.exe` is required, several lines open several devices, an unknown name shows "cannot start this device", and a line without the closing `#` is ignored |
 | `#fasm#`, `#masm#` | warning, ignored |
 
@@ -82,10 +84,11 @@ Raw `.bin` files do not carry presets; importing/exporting external `.binf` side
 ## Interrupt services
 | Vector | Functions | Notes |
 |---|---|---|
-| INT 21h | 00h, 01h, 02h, 06h, 07h, 08h, 09h, 0Ah, 0Bh, 0Ch, 25h, 2Ah, 2Ch, 35h, 4Ch | 09h fails after 2000 bytes without `$`; 0Ah supports backspace; 4Ch reports the exit code |
+| INT 21h | 00h, 01h, 02h, 05h, 06h, 07h, 08h, 09h, 0Ah, 0Bh, 0Ch, 25h, 2Ah, 2Ch, 35h, 4Ch | 09h fails after 2000 bytes without `$`; 05h prints on the virtual printer; 0Ah supports backspace; 4Ch reports the exit code |
 | INT 20h | terminate | |
 | INT 10h | 00h (text modes 0–3, 7; graphics mode 13h), 01h, 02h, 03h, 05h, 06h, 07h, 08h, 09h, 0Ah, 0Ch, 0Dh, 0Eh, 0Fh, 13h, 1003h | other graphics modes → explicit stop; see "Video mode 13h" below |
 | INT 16h | 00h, 01h, 02h, 10h, 11h | wait / peek with ZF in the returned flags |
+| INT 17h | 00h, 01h, 02h | 00h prints AL on the virtual printer; AH returns 50h, as in EMU8086 |
 | INT 33h | 0000h, 0001h, 0002h, 0003h | mouse, see "Mouse" below; other functions → explicit stop |
 | INT 11h, INT 12h | equipment word, 640 KB | |
 | INT 15h | 86h wait | Run pauses for CX:DX µs |

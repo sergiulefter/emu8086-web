@@ -40,14 +40,13 @@ explicit message.
   such as DejaVu Sans on Linux.
 
 ## Not supported yet (greyed out, or an explicit message)
-- `#fasm#`, `DQ`/`DT`, the `LABEL` directive, FPU instructions, linking several files into one program.
+- `#fasm#`, FPU instructions, linking several files into one program.
 - EXE files made by other tools may need DOS or BIOS services that are missing here.
 - INCLUDE can open only the bundled `emu8086.inc`: a browser has no folders, so your own include files are reported
   as not found. Macro error messages are worded differently from EMU8086's but appear on the same line.
-- Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h),
-  printer services (INT 17h, INT 21h/05h; the virtual printer on port 130 works).
-- Virtual devices that you write yourself, virtual floppy drives, external debug.exe or command prompt, stop on condition, ALU and FPU
-  windows, saving/loading emulator state, command-line parameters, recent-file lists, check for update.
+- Graphics video modes other than 13h, the VGA palette ports, disk and file services (INT 13h, INT 21h 39h–57h).
+- Virtual devices that you write yourself, virtual floppy drives, external debug.exe or command prompt, ALU and FPU windows,
+  saving/loading emulator state, recent-file lists, check for update.
 - Hardware interrupts (timer, keyboard IRQ). Programs read the keyboard through INT 16h or INT 21h, whose
   buffer is filled from the emulator screen.
 
@@ -67,6 +66,19 @@ builds a program that does not work, or refuses it:
 - The brackets in `MOV AX, [data]`, with `data` a segment, are an error. EMU8086 ignores them.
 
 ## Behaviour notes
+- `DQ` and `DT` are extras with a warning: EMU8086 4.08 rejects them, and stores one byte per value for
+  `DQ n DUP(x)`. They follow MASM: a decimal number after `DT` is packed BCD, other numbers are binary. Real numbers
+  are an error.
+- `name LABEL type` makes a plain label and ignores the type, as in EMU8086, so `MOV AX, name` loads its offset.
+  Use `[name]` to read the memory (EMU8086 loads the offset there too). `MOV name, 5` writes to memory.
+  `WORD PTR name` gives the size, which EMU8086 ignores.
+- **Command-line parameters** belong to COM and EXE programs, and stay until the page is reloaded. Without parameters the
+  command tail is empty, where EMU8086 leaves one space after **cancel**. At most 126 characters
+  reach the program.
+- **INT 21h/05h** prints on the virtual printer through port 130, as in EMU8086. Here the printer opens by itself
+  when it is closed; EMU8086 loses the text. **INT 17h/00h** prints there too, where EMU8086 only returns the status.
+- **Stop on condition** behaves as in EMU8086: it is checked after every instruction while its window is open. Here an
+  address can also have registers or the name of a variable, and a wrong expression turns the note below it red.
 - Single-stepping follows EMU8086 4.08 step for step (recorded from its debug.exe emulation, see
   `fixtures/traces`): a prefix such as `REPE` or `ES:` is its own step, and a REP string instruction does one
   iteration per step. Registers and flags, including the ones the 8086 leaves undefined, match at every recorded

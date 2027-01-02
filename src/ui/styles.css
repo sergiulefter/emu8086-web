@@ -452,6 +452,20 @@ input.sunken:read-only { background: #fff; }
 .ascii-cell .name { color: #ff0000; }
 
 /* virtual devices: client areas have the size of EMU8086 4.08's device windows */
+.dlg.params { display: grid; grid-template-columns: 1fr auto; grid-template-rows: 1fr auto; }
+.dlg.params .buttons { flex-direction: column; justify-content: flex-start; margin: 0; }
+.dlg.params input { grid-column: 1 / -1; width: 100%; }
+.condition { flex: 1 1 auto; position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 4px 11px; background: var(--face); font: 13px/16px Verdana, 'DejaVu Sans', sans-serif; }
+.condition.met { background: #f00; }
+.condition label { width: 124px; display: flex; flex-direction: column; text-align: center; }
+.condition select, .condition input { width: 100%; height: 23px; font: 14px 'IBM VGA 8x14', monospace; }
+.condition label:nth-of-type(2) select { text-align: center; }
+.condition .at { position: absolute; left: 17px; top: 51px; width: 108px; text-align: center; }
+.condition .hint { position: absolute; left: 143px; top: 46px; font: 10px/12px Tahoma, 'DejaVu Sans', sans-serif; }
+.condition .wrong { color: #c00000; }
+.condition b { position: absolute; left: 181px; top: 53px; padding: 0 8px; background: #fff; color: #000; font: 14px 'IBM VGA 8x14', monospace; }
+.condition .btn3d { position: absolute; right: 9px; top: 49px; width: 25px; min-width: 0; height: 24px; min-height: 0; padding: 0; font-weight: bold; }
+
 .device-led { flex: 1 1 auto; position: relative; background: #000; }
 .device-led .digits { position: absolute; left: 21px; top: 8px; display: flex; gap: 12px; }
 .device-led .minus { align-self: center; width: 8px; height: 3px; margin-right: -2px; }

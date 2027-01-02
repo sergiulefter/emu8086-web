@@ -240,7 +240,8 @@ export class ExprParser {
 
 // ----------------------------------------------------------------- operands
 
-export type SizeHint = 0 | 1 | 2 | 4;
+/** 8 and 10 are DQ and DT variables. */
+export type SizeHint = 0 | 1 | 2 | 4 | 8 | 10;
 
 export interface RegOperand { kind: 'reg'; reg: RegRef; col: number }
 export interface ImmOperand { kind: 'imm'; expr: Expr; col: number }
@@ -249,7 +250,7 @@ export interface MemOperand {
   /** Explicit (PTR / b. / w.) or variable-implied size. */
   size: SizeHint;
   explicitSize: boolean;
-  /** Declared element size of the variable in the address, whatever PTR says; 0 without a variable. */
+  /** Declared element size of the variable in the address, whatever PTR says; 0 without a variable, -1 for a label. */
   varSize: number;
   seg: number;
   base: number; // -1 | BX(3) | BP(5)

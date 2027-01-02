@@ -11,7 +11,9 @@ import { ScreenWindow, screenTitle } from './windows/ScreenWindow';
 import {
   FlagsWindow, LexFlagsWindow, ListingWindow, MemoryWindow, SourceWindow, StackWindow, SymbolsWindow, ValueViewer, VarsWindow,
 } from './windows/ToolWindows';
-import { AboutDialog, ConfirmDialog, GotoDialog, MessageDialog, OptionsDialog, StatusDialog, TemplateDialog } from './windows/Dialogs';
+import {
+  AboutDialog, ConditionWindow, ConfirmDialog, GotoDialog, MessageDialog, OptionsDialog, ParametersDialog, StatusDialog, TemplateDialog,
+} from './windows/Dialogs';
 import { AsciiWindow, CalculatorWindow, ConvertorWindow, DebugLogWindow } from './windows/Utilities';
 import { LedDisplayWindow } from './windows/devices/LedDisplay';
 import { PrinterWindow } from './windows/devices/Printer';
@@ -36,6 +38,7 @@ const TASK_ICONS: Partial<Record<string, () => React.ReactNode>> = {
   convertor: () => <Icons.appConvertor />,
   ascii: () => <Icons.appAscii />,
   debug: () => <Icons.appDebug />,
+  condition: () => <Icons.appCondition />,
   led: () => <Icons.appLed />,
   traffic: () => <Icons.appTraffic />,
   simple: () => <Icons.appSimple />,
@@ -115,6 +118,7 @@ export function App() {
         <CalculatorWindow />
         <ConvertorWindow />
         <AsciiWindow />
+        <ConditionWindow />
         <LedDisplayWindow />
         <TrafficLightsWindow />
         <SimpleIoWindow />
@@ -127,6 +131,7 @@ export function App() {
         <TemplateDialog />
         <GotoDialog />
         <OptionsDialog />
+        <ParametersDialog />
         <AboutDialog />
         <MessageDialog />
         <ConfirmDialog />
