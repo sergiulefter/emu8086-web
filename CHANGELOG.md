@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.4.0 — 2027-01-02
+
+- **Command-line parameters:** **file → set command line parameters** in the emulator gives COM and EXE programs the
+  text that DOS puts at offset 80h of the PSP.
+- **Stop on condition:** the window from the **debug** menu and the **aux** button stops a run when a register, a flag,
+  or a byte or word in memory reaches a value, such as `AX = 5`. It turns red when that happens, as in EMU8086.
+- **Printing:** `INT 21h/05h` and `INT 17h` print on the virtual printer, which opens by itself.
+- `name LABEL type` works, and `MOV` can write to a label (`mov msg, 5`). Both give the same machine code as EMU8086.
+- `DQ` and `DT` define variables of 8 and 10 bytes. EMU8086 4.08 does not have them, so they show a warning.
+
 ## 3.3.0 — 2026-12-31
 
 - **EXE programs:** programs can have several segments, written with `SEGMENT` and `ENDS` or with `.model`, `.stack`,

@@ -362,3 +362,21 @@ or that is not supported here; see [known differences](KNOWN_UI_DIFFERENCES.md#e
 in `fixtures/emu8086` as tests. The registers and memory at the start of an EXE program were read from inside a program
 running in EMU8086. Its seven examples with segments run to the end here. In the production build both new EXE examples
 were compiled, saved and run in Chromium and Firefox.
+
+## Release verification for v3.4.0 — parameters, conditions and printing (2027-01-02)
+
+Tested on Windows with Node 22.23.1 and TypeScript 7.1.2.
+
+| Check | Command | Result |
+|---|---|---|
+| Unit and integration tests | `npm test` | **668 / 668 passed**. The optional hardware-conformance suite was skipped; the CPU code has not changed since v3.1.1. |
+| Chromium and Firefox | `npm run test:e2e -- --workers=8` | **170 / 170 passed**. In an earlier run Firefox stopped responding at the end of one test (T007), which then passed 16 times out of 16. |
+| Type check and production bundle | `npm run build` | passed |
+| Built assets and metadata | `npm run check:seo` | passed |
+
+The parameters dialog, the stop on condition window and the two printer services were compared with EMU8086 4.08 running
+on the same computer: the bytes in the PSP, the instruction after which a run stops, signed and unsigned comparisons,
+returned registers, and what reaches the printer port. Four programs with `LABEL` and `MOV` to a label, compiled there,
+are kept in `fixtures/emu8086` and give the same files here. Of the 84 example programs of EMU8086, 78 now behave
+correctly. Four of the others need file services, one needs a virtual floppy and one is written for FASM. The remaining
+differences are listed in [known differences](KNOWN_UI_DIFFERENCES.md).

@@ -1,7 +1,7 @@
 {
   "name": "emu8086-web",
   "private": true,
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "Run EMU8086 programs online on Windows, macOS and Linux. Free web-based 8086 emulator, assembler and debugger with step back and virtual devices.",
   "type": "module",
   "license": "GPL-3.0-only",
